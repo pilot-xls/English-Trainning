@@ -1,5 +1,5 @@
 /* MOTOR DA APLICAÇÃO
-   Gira a navegação, os exercícios e os dados locais. Não envia respostas a servidores. */
+   Gira a navegação, os exercícios e os dados locais. O envio para a nuvem é feito apenas por sync.js. */
 const app = document.getElementById('app');
 const lessons = window.LESSONS, categories = window.CATEGORIES, weeks = window.WEEKS;
 // Os quatro modos treinam competências diferentes sobre o mesmo contexto.
@@ -9,13 +9,17 @@ const navItems = [['home','⌂','Início'],['plan','▦','Plano'],['lessons','�
 const storageKey='cleared-english-v1';
 // Mantém datas no fuso local, evitando diferenças de dia junto da meia-noite.
 function localDate(d=new Date()){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
-function fresh(){return {start:localDate(),history:[],completed:[],saved:[],mastered:[],rate:.9,showTranslation:true,name:'',planVersion:2,legacyDays:[]}}
+function fresh(){return {start:localDate(),history:[],completed:[],saved:[],mastered:[],rate:.9,showTranslation:true,name:'',planVersion:2,legacyDays:[],draft:null}}
 let state=fresh();
 // Migra os dias já realizados sem trocar os respetivos cenários.
 function migrate(data){const merged={...fresh(),...data};if(data.planVersion!==2){merged.legacyDays=[...(data.completed||[])];merged.planVersion=2}return merged}
-try {state=migrate(JSON.parse(localStorage.getItem(storageKey)||'{}'))} catch(e){console.warn('Dados locais indisponíveis',e)}
+// Se o conteúdo guardado estiver ilegível, é preservado numa chave à parte antes de ser substituído.
+function load(){let raw=null;try{raw=localStorage.getItem(storageKey);state=migrate(JSON.parse(raw||'{}'));if(SyncCore.ensureIds(state.history))localStorage.setItem(storageKey,JSON.stringify(state))}catch(e){console.warn('Dados locais indisponíveis',e);try{if(raw)localStorage.setItem(storageKey+':danificado',raw)}catch(_){}}}
+load();
 // Guarda apenas dados de aprendizagem no próprio dispositivo, com tolerância a bloqueios de armazenamento.
-function persist(){try{localStorage.setItem(storageKey,JSON.stringify(state))}catch(e){toast('Não foi possível guardar o progresso neste navegador.')}}
+function persist(){try{localStorage.setItem(storageKey,JSON.stringify(state))}catch(e){toast('Não foi possível guardar o progresso neste navegador.')}window.CFE_SYNC?.capture(state)}
+// Identificador único de cada treino, para a sincronização nunca o duplicar.
+const newId=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cat=id=>categories.find(c=>c.id===id);
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
@@ -37,7 +41,7 @@ function duration(){return state.history.reduce((acc,h)=>acc+(h.minutes||5),0)}
 function streak(){let unique=new Set(state.history.map(h=>h.date)),n=0,d=localDate();if(!unique.has(d))d=addDays(d,-1);while(unique.has(d)){n++;d=addDays(d,-1)}return n}
 function wordKey(word){return word.en.toLowerCase()}
 const allWords=Array.from(new Map(lessons.flatMap(l=>l.words.map(w=>[wordKey(w),{...w,category:l.category}]))).values());
-let immersionOnly=false, lessonFilter='all', lessonLevel='all', lessonSearch='', vocabFilter='all', vocabSearch='', flash={active:false,index:0,flipped:false,list:[]}, session=null, deferredInstall=null, recognition=null, toastTimer=null;
+let immersionOnly=false, lessonFilter='all', lessonLevel='all', lessonSearch='', vocabFilter='all', vocabSearch='', flash={active:false,index:0,flipped:false,list:[]}, session=null, deferredInstall=null, recognition=null, toastTimer=null, draftTimer=null, waitingWorker=null;
 const pageTitles={home:'O teu treino',plan:'Plano de 8 semanas',lessons:'Cenários de treino',vocab:'Vocabulário',progress:'O teu progresso',settings:'Definições',session:'Sessão de treino'};
 // Gera componentes simples, escapando sempre os conteúdos textuais introduzidos pelo utilizador.
 function button(label,action,attrs='',cls='primary'){return '<button type="button" class="'+cls+'" data-action="'+action+'" '+attrs+'>'+label+'</button>'}
@@ -58,7 +62,7 @@ function renderHome(){
  const today=new Intl.DateTimeFormat('pt-PT',{weekday:'long',day:'numeric',month:'long'}).format(new Date());
  app.innerHTML='<div class="page-heading"><div><div class="eyebrow">O TEU INGLÊS DE VOO</div><h1>Welcome aboard'+(state.name?', '+esc(state.name):'')+'!</h1><p>Treina hoje. Comunica com confiança em Inglaterra.</p></div><span class="date-label">'+esc(cap(today))+'</span></div>'+
  '<section class="hero"><div class="hero-content"><div class="eyebrow">Semana '+(next.week+1)+' · Dia '+(next.day+1)+' · '+modeNames[next.mode]+'</div><h2>'+esc(lesson.title)+'</h2><p>'+esc(lesson.context)+' Dedica 10–15 minutos ao treino de hoje.</p><div class="hero-actions">'+button('▶  Começar treino','start','data-id="'+lesson.id+'" data-mode="'+next.mode+'" data-day="'+next.day+'"')+button('Ver plano completo','nav','data-page="plan"','secondary')+'</div></div><div class="hero-graphic" aria-hidden="true"><div class="radar"><span class="radar-plane">✈</span><span class="pulse"></span></div><span class="radar-label one">ENGLISH · UK</span><span class="radar-label two">READY TO TRAIN</span></div></section>'+
- immersionEntry()+stats()+'<div class="dashboard-grid"><section><div class="section-title"><div><h2>Explora os cenários</h2><p>Escolhe o contexto que queres praticar.</p></div>'+button('Ver todos','filter-category','data-category="all"','link-button')+'</div><div class="cards">'+categories.map(c=>'<button class="category-card" style="--cat:'+c.colour+'" data-action="filter-category" data-category="'+c.id+'"><span class="cat-icon" aria-hidden="true">'+c.icon+'</span><h3>'+c.name+'</h3><p>'+c.desc+'</p><small>'+lessons.filter(l=>l.category===c.id).length+' cenários</small></button>').join('')+'</div></section>'+
+ resumeEntry()+immersionEntry()+stats()+'<div class="dashboard-grid"><section><div class="section-title"><div><h2>Explora os cenários</h2><p>Escolhe o contexto que queres praticar.</p></div>'+button('Ver todos','filter-category','data-category="all"','link-button')+'</div><div class="cards">'+categories.map(c=>'<button class="category-card" style="--cat:'+c.colour+'" data-action="filter-category" data-category="'+c.id+'"><span class="cat-icon" aria-hidden="true">'+c.icon+'</span><h3>'+c.name+'</h3><p>'+c.desc+'</p><small>'+lessons.filter(l=>l.category===c.id).length+' cenários</small></button>').join('')+'</div></section>'+
  '<section><div class="section-title"><div><h2>Rumo a Inglaterra</h2><p>O teu plano de 56 dias.</p></div></div><div class="panel week-panel"><div class="eyebrow">SEMANA '+(next.week+1)+' DE 8</div><h3>'+esc(week.name)+'</h3><p>'+esc(week.focus)+'</p>'+bar(doneWeek,7)+'<div class="progress-label"><span>'+doneWeek+' de 7 sessões</span><strong>'+percent(doneWeek,7)+'%</strong></div><div class="week-days">'+Array.from({length:7},(_,i)=>{let d=next.week*7+i;return '<span title="Dia '+(d+1)+'" class="day-mini '+(state.completed.includes(d)?'done':d===next.day?'today':'')+'">'+(state.completed.includes(d)?'✓':d+1)+'</span>'}).join('')+'</div>'+button('Abrir o meu plano','nav','data-page="plan"')+'</div></section></div>'+
  '<section class="spaced"><div class="section-title"><div><h2>Treino rápido</h2><p>Pratica uma competência de cada vez.</p></div></div><div class="mode-strip">'+[
  ['◖','Listening','Ouve inglês britânico','listening'],['✎','Ditado','Escreve o que ouves','dictation'],['▤','Constrói frases','Organiza palavras em inglês','sentence'],['◌','Simulação','Responde por texto ou voz','simulation']
@@ -79,6 +83,28 @@ function renderLessons(){
 function updateLessons(){
  const q=lessonSearch.toLowerCase(),list=lessons.filter(l=>(!immersionOnly||l.passage)&&(lessonFilter==='all'||l.category===lessonFilter)&&(lessonLevel==='all'||l.level===lessonLevel)&&[l.title,l.context,cat(l.category).name,l.role,...l.words.flatMap(w=>[w.en,w.pt])].join(' ').toLowerCase().includes(q));
  document.getElementById('lessonList').innerHTML=list.length?list.map(l=>'<button class="lesson-card" data-action="start" data-id="'+l.id+'" data-mode="'+(l.passage?'comprehension':'simulation')+'" style="--cat:'+cat(l.category).colour+'"><span class="cat-icon">'+cat(l.category).icon+'</span><h3>'+esc(l.title)+'</h3><p>'+esc(l.context)+'</p><div class="lesson-meta"><span>'+cat(l.category).name+' · '+levelNames[l.level]+(l.passage?' · Áudio longo':'')+'</span><strong>'+(state.history.some(h=>h.lesson===l.id)?'Rever':'Começar')+'</strong></div></button>').join(''):'<div class="empty">Não foram encontrados cenários.</div>';
+}
+// Guarda o exercício a meio, para continuar mais tarde ou noutro dispositivo.
+function saveDraft(){
+ const s=session;if(!s||s.finished||!(s.round||s.checked||s.picked.length||s.selected!==null||s.draft))return;
+ const {started,finished,...rest}=s,draft={...rest,elapsed:Math.min(Date.now()-started,86400000)};
+ // Evita gravar quando só mudou o tempo decorrido.
+ const same=state.draft&&JSON.stringify({...state.draft,elapsed:0})===JSON.stringify({...draft,elapsed:0});
+ if(!same){state.draft=JSON.parse(JSON.stringify(draft));persist()}
+}
+// Confirma que o exercício guardado ainda é compatível com os conteúdos desta versão.
+function validDraft(d){
+ const l=d&&lessons[d.id],ints=a=>Array.isArray(a)&&a.every(Number.isInteger);
+ return !!(l&&modeNames[d.mode]&&Number.isInteger(d.round)&&(d.mode==='comprehension'?l.questions:l.turns)?.[d.round]&&ints(d.picked)&&Array.isArray(d.options)&&Array.isArray(d.answers)&&Array.isArray(d.tiles)&&d.tiles.every(w=>Number.isInteger(w.id))&&(d.selected===null||d.options[d.selected])&&(!d.checked||d.answers.length));
+}
+function resume(){
+ if(!validDraft(state.draft)){toast('Este exercício já não está disponível.');return}
+ stopVoice();const {elapsed,...rest}=JSON.parse(JSON.stringify(state.draft));
+ session={...rest,finished:false,started:Date.now()-(Number(elapsed)||0)};navigate('session');
+}
+function resumeEntry(){
+ if(!validDraft(state.draft))return '';const d=state.draft;
+ return '<div class="panel resume"><div><div class="eyebrow">Treino interrompido</div><h3>'+esc(lessons[d.id].title)+'</h3><p class="context">'+modeNames[d.mode]+' · interação '+(d.round+1)+'</p></div>'+button('Continuar','resume')+'</div>';
 }
 // Inicia um exercício com três interações; a sessão é independente da biblioteca e do plano.
 function start(id,mode='simulation',day=null){stopVoice();window.scrollTo(0,0);session={id,mode,day,round:0,answers:[],checked:false,selected:null,tiles:[],picked:[],hint:false,transcript:false,draft:'',finished:false,started:Date.now()};prepareRound();navigate('session')}
@@ -103,6 +129,7 @@ function renderSession(){
  '<div class="session-layout"><section class="panel session-main"><div class="session-tabs '+(l.passage?'extended':'')+'" role="group" aria-label="Modo de exercício">'+Object.entries(modeNames).filter(([mode])=>mode!=="comprehension"||l.passage).map(([m,label])=>button(label,'mode','data-mode="'+m+'"','tab '+(s.mode===m?'active':''))).join('')+'</div><div class="progress-label"><span>Interação '+n+' de '+roundCount()+'</span><span>'+modeNames[s.mode]+'</span></div>'+bar(n-1,roundCount())+
  (s.mode==='comprehension'?comprehensionHTML(l,t):s.mode==='simulation'?simulationHTML(l,t):s.mode==='listening'?listeningHTML(l,t):s.mode==='dictation'?dictationHTML(l,t):sentenceHTML(l,t))+
  (s.checked?feedbackHTML(t):'')+'</section><aside class="session-sidebar"><div class="panel"><h3>Contexto</h3><p class="context">'+esc(l.context)+'</p><p class="context" style="margin-top:8px"><strong>Interlocutor:</strong> '+esc(l.role)+'</p></div><div class="panel"><h3>Vocabulário útil</h3>'+l.words.map(w=>'<div class="vocab-line"><div><strong>'+esc(w.en)+'</strong><small>'+esc(w.pt)+'</small></div><button data-action="speak" data-text="'+esc(w.en)+'" aria-label="Ouvir '+esc(w.en)+'">◖</button><button data-action="save-word" data-word="'+esc(wordKey(w))+'" class="'+(state.saved.includes(wordKey(w))?'saved':'')+'" aria-label="Guardar '+esc(w.en)+'">'+(state.saved.includes(wordKey(w))?'★':'☆')+'</button></div>').join('')+'</div><div class="panel"><p class="note">'+(c.id==='emergency'||c.id==='aviation'?'Exercício de inglês simples e simulado. Não é comunicação operacional validada. Consulta a formação e a fraseologia oficial aplicáveis.':'Podes ouvir as frases várias vezes e repetir em voz alta antes de responder.')+'</p></div></aside></div>';
+ saveDraft();
 }
 function promptBox(l,t,hidden=false){return '<div class="conversation-box"><span class="avatar">'+esc(l.role.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase())+'</span><div><span class="label">'+esc(l.role)+'</span><p>'+ (hidden?'Ouve a pergunta para descobrir o que foi dito.':esc(t.prompt))+'</p>'+button('◖  Ouvir em inglês','speak','data-text="'+esc(t.prompt)+'"','speak-btn')+(hidden?' '+button('Mostrar transcrição','transcript','','ghost'):'')+'</div></div>'}
 function simulationHTML(l,t){return promptBox(l,t)+'<label for="response" class="response-title">A tua resposta em inglês</label><textarea class="response-input" id="response" placeholder="Write or speak your answer in English…" '+(session.checked?'disabled':'')+'>'+esc(session.draft)+'</textarea>'+
@@ -169,7 +196,8 @@ function nextTurn(){
  stopVoice();let s=session;if(!s.checked)return;
  if(s.round<roundCount()-1){s.round++;prepareRound();renderSession();window.scrollTo(0,0);return}
  const score=Math.round(s.answers.reduce((n,a)=>n+a.score,0)/s.answers.length);
- s.finished=true;s.score=score;state.history.push({lesson:s.id,mode:s.mode,date:localDate(),score,minutes:Math.max(1,Math.round((Date.now()-s.started)/60000))});
+ s.finished=true;s.score=score;state.history.push({lesson:s.id,mode:s.mode,date:localDate(),score,minutes:Math.min(1440,Math.max(1,Math.round((Date.now()-s.started)/60000))),id:newId(),createdAt:Date.now(),answers:s.answers.map(a=>({score:a.score,correct:a.correct?1:0}))});
+ if(state.draft&&state.draft.id===s.id&&state.draft.mode===s.mode)state.draft=null;
  if(s.day!==null&&!state.completed.includes(s.day))state.completed.push(s.day);persist();renderSession();window.scrollTo(0,0);
 }
 function renderCompleted(){
@@ -216,9 +244,14 @@ function renderProgress(){
  '<div class="panel"><div class="section-title"><div><h2>Competências por contexto</h2><p>'+unique.size+' de '+lessons.length+' cenários explorados · '+duration()+' min de treino registado</p></div></div>'+categories.map(c=>{const all=lessons.filter(l=>l.category===c.id),n=all.filter(l=>unique.has(l.id)).length;return '<div class="progress-category"><strong>'+c.name+'</strong>'+bar(n,all.length)+'<span>'+n+'/'+all.length+'</span></div>'}).join('')+'</div>'+
  '<div class="panel"><div class="section-title"><div><h2>Histórico de treino</h2><p>'+state.history.length+' sessões · '+avg+'% média indicativa dos exercícios</p></div></div>'+(state.history.length?[...state.history].reverse().map(h=>'<div class="history-row"><div><strong>'+esc(lessons[h.lesson].title)+'</strong><small>'+modeNames[h.mode]+' · '+formatDate(h.date)+'</small></div><span class="score">'+h.score+'%</span></div>').join(''):'<div class="empty">Ainda não há sessões concluídas. Começa pelo plano ou escolhe um cenário.</div>')+'</div><p class="note">As pontuações dos exercícios são indicativas, não correspondem a uma classificação ICAO ou a uma avaliação profissional.</p></div>';
 }
+// Conta e estado da sincronização (só existe na versão publicada no Cloudflare).
+function accountPanel(){
+ const i=window.CFE_SYNC?.info();if(!i)return '';
+ return '<div class="panel settings-panel spaced"><h2>Conta e sincronização</h2><p class="context" style="margin-top:10px">'+(i.email?'Sessão iniciada como <strong>'+esc(i.email)+'</strong>. ':'')+'Estado: '+esc(i.label)+'. Última sincronização: '+esc(i.lastSync)+'. Alterações por enviar: '+i.pending+'.</p><div class="setting"><div><strong>Terminar sessão</strong><p>O progresso continua guardado na tua conta e neste dispositivo.</p></div><a class="secondary" href="/cdn-cgi/access/logout">Terminar sessão</a></div></div>';
+}
 // Preferências, data de começo, exportação e reposição dos dados locais.
 function renderSettings(){
- app.innerHTML=heading('Definições','Personaliza a tua experiência de aprendizagem.')+'<div class="panel settings-panel"><h2>Áudio e aprendizagem</h2><div class="setting"><div><strong>Nome de apresentação</strong><p>Opcional. Fica apenas no teu dispositivo.</p></div><input class="settings-input" id="displayName" type="text" maxlength="40" placeholder="O teu nome" value="'+esc(state.name)+'" aria-label="Nome de apresentação"></div><div class="setting"><div><strong>Velocidade da voz</strong><p>A voz disponível no teu dispositivo é usada com idioma en-GB.</p></div><select id="rate" aria-label="Velocidade de áudio">'+[[.7,'Lenta'],[.9,'Moderada'],[1.05,'Natural'],[1.2,'Rápida']].map(([v,label])=>'<option value="'+v+'" '+(Number(state.rate)===v?'selected':'')+'>'+label+'</option>').join('')+'</select></div><div class="setting"><div><strong>Testar áudio</strong><p>Ouve uma frase de exemplo em inglês.</p></div>'+button('◖ Ouvir','speak','data-text="Good morning. Welcome to England. How are you today?"','secondary')+'</div><div class="setting"><div><strong>Mostrar traduções</strong><p>Vê o significado português nas respostas de exemplo.</p></div><input type="checkbox" id="translations" aria-label="Mostrar traduções" '+(state.showTranslation?'checked':'')+'></div><div class="setting"><div><strong>Data de início do plano</strong><p>Define quando começa a tua preparação de 56 dias.</p></div><input id="startDate" type="date" value="'+esc(state.start)+'" aria-label="Data de início"></div><div class="setting"><div><strong>Instalar aplicação</strong><p>Adiciona ao ecrã inicial, quando suportado pelo navegador.</p></div>'+button('Instalar','install','','secondary')+'</div><div class="setting"><div><strong>Guardar uma cópia</strong><p>Exporta o histórico e as palavras aprendidas em JSON.</p></div>'+button('Exportar','export','','secondary')+'</div><div class="setting"><div><strong>Importar uma cópia</strong><p>Restaura o progresso exportado de outro dispositivo.</p></div>'+button('Importar','import','','secondary')+'<input type="file" id="importFile" accept=".json,application/json" hidden></div><div class="setting"><div><strong>Repor progresso</strong><p>Apaga o histórico e as palavras guardadas deste dispositivo.</p></div>'+button('Repor','reset','','danger')+'</div></div><div class="panel settings-panel spaced"><h2>Sobre o treino</h2><p class="context" style="margin-top:10px">Conteúdo criado para treino linguístico de inglês britânico. A aplicação funciona com exercícios pré-escritos e feedback local, sem IA conversacional. O reconhecimento de voz do navegador pode enviar áudio para os seus serviços de transcrição. O progresso fica neste dispositivo.</p><p class="context" style="margin-top:12px">Os exercícios aeronáuticos não substituem manuais, SOP, treino certificado ou avaliação de inglês ICAO. Para fraseologia radiotelefónica no Reino Unido consulta a <a href="https://www.caa.co.uk/data-and-publications/publications/documents/content/cap-413/" target="_blank" rel="noopener" style="text-decoration:underline">CAA CAP 413</a>.</p></div>';
+ app.innerHTML=heading('Definições','Personaliza a tua experiência de aprendizagem.')+'<div class="panel settings-panel"><h2>Áudio e aprendizagem</h2><div class="setting"><div><strong>Nome de apresentação</strong><p>Opcional. É guardado com o teu progresso.</p></div><input class="settings-input" id="displayName" type="text" maxlength="40" placeholder="O teu nome" value="'+esc(state.name)+'" aria-label="Nome de apresentação"></div><div class="setting"><div><strong>Velocidade da voz</strong><p>A voz disponível no teu dispositivo é usada com idioma en-GB.</p></div><select id="rate" aria-label="Velocidade de áudio">'+[[.7,'Lenta'],[.9,'Moderada'],[1.05,'Natural'],[1.2,'Rápida']].map(([v,label])=>'<option value="'+v+'" '+(Number(state.rate)===v?'selected':'')+'>'+label+'</option>').join('')+'</select></div><div class="setting"><div><strong>Testar áudio</strong><p>Ouve uma frase de exemplo em inglês.</p></div>'+button('◖ Ouvir','speak','data-text="Good morning. Welcome to England. How are you today?"','secondary')+'</div><div class="setting"><div><strong>Mostrar traduções</strong><p>Vê o significado português nas respostas de exemplo.</p></div><input type="checkbox" id="translations" aria-label="Mostrar traduções" '+(state.showTranslation?'checked':'')+'></div><div class="setting"><div><strong>Data de início do plano</strong><p>Define quando começa a tua preparação de 56 dias.</p></div><input id="startDate" type="date" value="'+esc(state.start)+'" aria-label="Data de início"></div><div class="setting"><div><strong>Instalar aplicação</strong><p>Adiciona ao ecrã inicial, quando suportado pelo navegador.</p></div>'+button('Instalar','install','','secondary')+'</div><div class="setting"><div><strong>Guardar uma cópia</strong><p>Exporta o histórico e as palavras aprendidas em JSON.</p></div>'+button('Exportar','export','','secondary')+'</div><div class="setting"><div><strong>Importar uma cópia</strong><p>Junta o progresso exportado noutro dispositivo ou na versão antiga.</p></div>'+button('Importar','import','','secondary')+'<input type="file" id="importFile" accept=".json,application/json" hidden></div><div class="setting"><div><strong>Recuperar cópia automática</strong><p>Criada antes de cada importação ou reposição.</p></div>'+button('Recuperar','restore-backup','','secondary')+'</div><div class="setting"><div><strong>Repor progresso</strong><p>Limpa o histórico e as palavras guardadas em todos os dispositivos sincronizados.</p></div>'+button('Repor','reset','','danger')+'</div></div>'+accountPanel()+'<div class="panel settings-panel spaced"><h2>Sobre o treino</h2><p class="context" style="margin-top:10px">Conteúdo criado para treino linguístico de inglês britânico. A aplicação funciona com exercícios pré-escritos e feedback local, sem IA conversacional. O reconhecimento de voz do navegador pode enviar áudio para os seus serviços de transcrição.</p><p class="context" style="margin-top:12px">Os exercícios aeronáuticos não substituem manuais, SOP, treino certificado ou avaliação de inglês ICAO. Para fraseologia radiotelefónica no Reino Unido consulta a <a href="https://www.caa.co.uk/data-and-publications/publications/documents/content/cap-413/" target="_blank" rel="noopener" style="text-decoration:underline">CAA CAP 413</a>.</p></div>';
 }
 function openModal(html){const m=document.getElementById('modal');document.getElementById('modalContent').innerHTML=html;if(!m.open)m.showModal()}
 function closeModal(){document.getElementById('modal').close()}
@@ -234,7 +267,7 @@ function validateBackup(data){
  if(!dateOK(data.start))throw Error('Data inválida');
  const known=new Set(allWords.map(wordKey));
  const validDay=x=>Number.isInteger(x)&&x>=0&&x<56;
- const history=data.history.filter(h=>h&&Number.isInteger(h.lesson)&&lessons[h.lesson]&&modeNames[h.mode]&&dateOK(h.date)&&Number.isFinite(h.score)).map(h=>({lesson:h.lesson,mode:h.mode,date:h.date,score:Math.max(0,Math.min(100,h.score)),minutes:Number.isFinite(h.minutes)?Math.max(0,Math.min(h.minutes,1440)):5}));
+ const history=data.history.filter(h=>h&&Number.isInteger(h.lesson)&&lessons[h.lesson]&&modeNames[h.mode]&&dateOK(h.date)&&Number.isFinite(h.score)).map(h=>({lesson:h.lesson,mode:h.mode,date:h.date,score:Math.max(0,Math.min(100,h.score)),minutes:Number.isFinite(h.minutes)?Math.max(0,Math.min(h.minutes,1440)):5,...(typeof h.id==='string'&&h.id.length<=120?{id:h.id,createdAt:Number.isInteger(h.createdAt)&&h.createdAt>=0?h.createdAt:0,answers:Array.isArray(h.answers)?h.answers.slice(0,50).filter(a=>a&&Number.isFinite(a.score)).map(a=>({score:Math.max(0,Math.min(100,a.score)),correct:a.correct?1:0})):[]}:{})}));
  if(history.length!==data.history.length)throw Error('Histórico inválido');
  return migrate({start:data.start,history,completed:[...new Set(data.completed.filter(validDay))],saved:[...new Set(data.saved.filter(k=>known.has(k)))],mastered:[...new Set(data.mastered.filter(k=>known.has(k)))],rate:[.7,.9,1.05,1.2].includes(data.rate)?data.rate:.9,showTranslation:data.showTranslation!==false,name:typeof data.name==='string'?data.name.slice(0,40):'',planVersion:data.planVersion,legacyDays:Array.isArray(data.legacyDays)?data.legacyDays.filter(validDay):[]});
 }
@@ -243,10 +276,29 @@ async function importBackup(file){
  try{
    if(file.size>5*1024*1024)throw Error('Ficheiro demasiado grande');
    const imported=validateBackup(JSON.parse(await file.text()));
-   if(!confirm('Substituir o progresso e preferências atuais pela cópia selecionada?'))return;
-   state=imported;plan=buildPlan();persist();renderSettings();toast('Progresso importado com sucesso.');
+   if(!confirm('Juntar esta cópia ao progresso atual? Nada do que já tens será apagado.'))return;
+   await keepBackup('antes de importar');
+   const before=state.history.length;
+   state=SyncCore.mergeStates(state,imported);plan=buildPlan();persist();renderSettings();toast('Importação concluída: '+(state.history.length-before)+' treinos novos.');
  }catch(e){toast('Não foi possível importar. Seleciona uma cópia JSON válida da aplicação.')}
 }
+// Cópias de segurança automáticas: no IndexedDB (quando há sincronização) e no armazenamento local.
+async function keepBackup(reason){
+ try{localStorage.setItem(storageKey+':backup',JSON.stringify(state));await window.CFE_SYNC?.backup(reason)}catch(e){console.warn('Cópia de segurança não criada',e)}
+}
+// Recupera a última cópia automática, juntando-a ao estado atual.
+function restoreBackup(){
+ try{
+   const raw=localStorage.getItem(storageKey+':backup');if(!raw){toast('Ainda não existe uma cópia automática.');return}
+   state=SyncCore.mergeStates(state,validateBackup(JSON.parse(raw)));plan=buildPlan();persist();renderSettings();toast('Cópia recuperada.');
+ }catch(e){toast('Não foi possível recuperar a cópia.')}
+}
+// Ponte usada pela sincronização: lê o estado, aplica a fusão e recarrega após alterações noutro separador.
+function refresh(){plan=buildPlan();const p=currentPage();if(p!=='session'&&!(p==='vocab'&&flash.active))render()}
+window.CFE_APP={storageKey,getState:()=>state,reload:()=>{load();refresh()},applyState:next=>{
+ next.history=next.history.filter(h=>lessons[h.lesson]&&modeNames[h.mode]);
+ state=next;try{localStorage.setItem(storageKey,JSON.stringify(state))}catch(e){toast('Não foi possível guardar o progresso neste navegador.')}refresh();
+}};
 // Trata todos os botões através de delegação de eventos para evitar duplicar listeners ao renderizar.
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const a=b.dataset.action,d=b.dataset;
@@ -259,7 +311,10 @@ document.addEventListener('click',e=>{
  case 'filter-category':immersionOnly=false;lessonFilter=d.category;lessonLevel='all';lessonSearch='';navigate('lessons');break;
  case 'lesson-filter':lessonFilter=d.category;if(lessonFilter==='all')immersionOnly=false;renderLessons();break;
  case 'start':start(Number(d.id),d.mode,d.day===undefined?null:Number(d.day));break;
- case 'leave-session':navigate('lessons');break;
+ case 'leave-session':saveDraft();navigate('lessons');break;
+ case 'resume':resume();break;
+ case 'restore-backup':restoreBackup();break;
+ case 'update-app':updateApp();break;
  case 'mode':if(session.mode===d.mode)break;start(session.id,d.mode,session.day);break;
  case 'speak':speak(d.text);break;
  case 'record':record();break;
@@ -280,12 +335,12 @@ document.addEventListener('click',e=>{
  case 'install':install();break;
  case 'export':exportData();break;
  case 'import':document.getElementById('importFile').click();break;
- case 'reset':openModal('<h2>Repor o progresso?</h2><p>Esta ação apagará o histórico local e as palavras guardadas. Não pode ser anulada.</p><div class="response-actions">'+button('Cancelar','close-modal','','secondary')+button('Apagar progresso','confirm-reset','','danger')+'</div>');break;
+ case 'reset':openModal('<h2>Repor o progresso?</h2><p>O histórico e as palavras guardadas deixam de aparecer neste e nos outros dispositivos sincronizados. É criada uma cópia automática antes.</p><div class="response-actions">'+button('Cancelar','close-modal','','secondary')+button('Apagar progresso','confirm-reset','','danger')+'</div>');break;
  case 'close-modal':closeModal();break;
- case 'confirm-reset':state=fresh();plan=buildPlan();persist();closeModal();renderSettings();toast('Progresso reposto.');break;
+ case 'confirm-reset':keepBackup('antes de repor').then(()=>{window.CFE_SYNC?.reset();state=fresh();plan=buildPlan();persist();closeModal();renderSettings();toast('Progresso reposto.')});break;
  }
 });
-document.addEventListener('input',e=>{if(e.target.id==='response'&&session)session.draft=e.target.value;if(e.target.id==='lessonSearch'){lessonSearch=e.target.value;updateLessons()}if(e.target.id==='vocabSearch'){vocabSearch=e.target.value;updateVocab()}});
+document.addEventListener('input',e=>{if(e.target.id==='response'&&session){session.draft=e.target.value;clearTimeout(draftTimer);draftTimer=setTimeout(saveDraft,1500)}if(e.target.id==='lessonSearch'){lessonSearch=e.target.value;updateLessons()}if(e.target.id==='vocabSearch'){vocabSearch=e.target.value;updateVocab()}});
 document.addEventListener('change',e=>{if(e.target.id==='lessonLevel'){lessonLevel=e.target.value;updateLessons()}if(e.target.id==='displayName'){state.name=e.target.value.trim();persist()}if(e.target.id==='importFile'){importBackup(e.target.files[0]);e.target.value=''}if(e.target.id==='rate'){state.rate=Number(e.target.value);persist()}if(e.target.id==='translations'){state.showTranslation=e.target.checked;persist()}if(e.target.id==='startDate'&&e.target.value){state.start=e.target.value;persist();toast('Data de início atualizada.')}});
 window.addEventListener('hashchange',()=>{stopVoice();if(currentPage()!=='vocab')flash.active=false;render();window.scrollTo(0,0)});
 document.getElementById('settingsBtn').addEventListener('click',()=>navigate('settings'));
@@ -296,5 +351,17 @@ window.addEventListener('appinstalled',()=>{deferredInstall=null;toast('Aplicaç
 function connectionStatus(){const el=document.getElementById('connection');el.textContent=navigator.onLine===false?'Offline':'Online';el.classList.toggle('offline',navigator.onLine===false)}
 window.addEventListener('online',connectionStatus);window.addEventListener('offline',connectionStatus);connectionStatus();
 // O service worker permite abrir os conteúdos em cache sem ligação, após o primeiro carregamento.
-if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(e=>console.warn('Service worker não disponível',e)))}
+// Quando há uma versão nova, mostra um aviso e só atualiza quando o utilizador quiser.
+function offerUpdate(worker){waitingWorker=worker;document.getElementById('update').hidden=false}
+function updateApp(){
+ saveDraft();if(!waitingWorker)return;
+ navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload(),{once:true});
+ waitingWorker.postMessage('atualizar');
+}
+function watchUpdates(reg){
+ if(reg.waiting&&navigator.serviceWorker.controller)offerUpdate(reg.waiting);
+ reg.addEventListener('updatefound',()=>{const w=reg.installing;w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)offerUpdate(w)})});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{})});
+}
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(watchUpdates).catch(e=>console.warn('Service worker não disponível',e)))}
 render();

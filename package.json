@@ -1,0 +1,16 @@
+{
+  "name": "cleared-for-english",
+  "version": "4.0.0",
+  "private": true,
+  "description": "PWA de inglês para pilotos com sincronização em Cloudflare Workers e D1.",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "npm run build && wrangler d1 migrations apply DB --local && wrangler dev",
+    "test": "node tests/smoke.test.cjs && node tests/sync.test.cjs && node tests/worker.test.mjs",
+    "test:e2e": "npm run build && node tests/e2e.cjs",
+    "deploy": "npm run build && wrangler d1 migrations apply DB --remote && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}

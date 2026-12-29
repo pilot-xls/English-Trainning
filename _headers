@@ -1,0 +1,8 @@
+# Cabeçalhos de segurança aplicados pela Cloudflare aos ficheiros estáticos.
+/*
+  Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: same-origin
+  Permissions-Policy: camera=(), geolocation=(), microphone=(self)
+/sw.js
+  Cache-Control: no-cache

@@ -1,0 +1,24 @@
+// Configuração do Cloudflare Worker. Não contém segredos (o identificador da base de dados não é secreto).
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "cleared-for-english",
+  "main": "src/worker/index.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // Mantém as variáveis definidas no painel (TEAM_DOMAIN, POLICY_AUD, ALLOWED_EMAILS) entre publicações.
+  "keep_vars": true,
+  // Só a API e o início de sessão passam pelo Worker; os ficheiros estáticos são gratuitos e ilimitados.
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/api/*", "/auth/*"] },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "cleared-english",
+      // SUBSTITUIR pelo ID da tua base de dados (ver CLOUDFLARE_SETUP.md, passo 2).
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Limite de pedidos abusivos: 60 por minuto e por utilizador.
+  "ratelimits": [{ "name": "LIMITER", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } }],
+  "observability": { "enabled": true }
+}
