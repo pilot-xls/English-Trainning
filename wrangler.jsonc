@@ -13,8 +13,8 @@
     {
       "binding": "DB",
       "database_name": "cleared-english",
-      // SUBSTITUIR pelo ID da tua base de dados (ver CLOUDFLARE_SETUP.md, passo 2).
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // Identificador da base de dados D1 (não é secreto).
+      "database_id": "94316256-9d4f-4b70-aca3-734140163239",
       "migrations_dir": "migrations"
     }
   ],
