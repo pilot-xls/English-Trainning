@@ -32,3 +32,10 @@
 .radio-option.correct:disabled,.radio-option.incorrect:disabled{opacity:1}
 .lesson-card .lesson-meta{flex-wrap:wrap;gap:5px}
 @media(max-width:760px){.immersion{align-items:stretch;flex-direction:column;padding:17px;gap:12px}.immersion-actions{flex-direction:row;flex-wrap:wrap}.immersion-actions button{font-size:.85rem;flex:1 1 130px;padding:10px 6px}.passage{padding:12px}.session-tabs.extended .tab{flex-basis:110px}}
+
+/* Sincronização, treino interrompido e aviso de nova versão. */
+.sync-btn{display:inline-flex;align-items:center;gap:6px;background:transparent;color:var(--muted);font-size:.78rem;font-weight:600;padding:6px 8px;border-radius:8px}.sync-btn[hidden],#update[hidden]{display:none}.sync-btn:hover{background:var(--line)}
+.sync-dot{width:9px;height:9px;border-radius:50%;background:#c78020;flex-shrink:0}.sync-btn[data-status="ok"] .sync-dot{background:var(--accent)}.sync-btn[data-status="syncing"] .sync-dot{background:#3769d4;animation:sync-pulse 1s infinite alternate}.sync-btn[data-status="offline"] .sync-dot{background:#8a99a8}.sync-btn[data-status="error"] .sync-dot,.sync-btn[data-status="login"] .sync-dot{background:#c05945}
+@keyframes sync-pulse{to{opacity:.25}}@media(max-width:640px){.sync-btn #syncText{display:none}}
+.resume{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+#update{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;max-width:460px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--nav);color:#fff;padding:12px 16px;border-radius:12px;box-shadow:0 10px 30px #0004}

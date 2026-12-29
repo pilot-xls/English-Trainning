@@ -1,50 +1,17 @@
-# Cleared for English — PWA 3.0
+# Cleared for English — PWA 4.0
 
 Aplicação de treino de inglês britânico para pilotos, com 108 cenários originais, 360 interações de diálogo, 466 termos e expressões, níveis básico/intermédio/avançado e um plano de 56 dias.
 
-## Publicar no GitHub Pages
+## Onde corre
 
-A aplicação é completamente estática: não necessita de npm, Node.js em produção, base de dados, chave de API, servidor próprio ou bibliotecas de terceiros.
+| Versão | Endereço | Progresso |
+|---|---|---|
+| Atual (ramo `main`) | GitHub Pages | só no dispositivo |
+| Nova (Cloudflare) | `workers.dev` | sincronizado, com login |
 
-### Opção A — Pelo site do GitHub
-
-1. Cria um repositório, por exemplo `cleared-for-english`.
-2. Extrai o ZIP no teu computador.
-3. No repositório, escolhe **Add file → Upload files** e carrega o conteúdo extraído (os ficheiros devem ficar na raiz do repositório, não dentro de uma pasta adicional). Inclui o ficheiro vazio `.nojekyll`; se estiver oculto, cria-o com **Add file → Create new file**.
-4. Faz commit no ramo `main`.
-5. Abre **Settings → Pages**.
-6. Em **Build and deployment**, escolhe **Deploy from a branch**.
-7. Seleciona o ramo `main`, a pasta `/(root)` e carrega em **Save**.
-8. Aguarda alguns minutos. O GitHub indica o URL quando a publicação estiver pronta.
-
-O endereço costuma ter esta forma: `https://TEU-UTILIZADOR.github.io/cleared-for-english/`.
-
-> A aplicação não contém dados pessoais nem credenciais. Confirma a visibilidade do teu repositório e do site publicado: por regra, GitHub Pages pode ficar publicamente acessível mesmo quando o repositório é privado, consoante o plano e a configuração. Não publiques ficheiros exportados com o teu histórico.
-
-Referência oficial: [Configuring a publishing source for your GitHub Pages site](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
-
-### Opção B — Com Git no terminal
-
-Cria primeiro um repositório vazio no GitHub, sem README inicial. Abre o terminal dentro da pasta onde extraíste o ZIP e executa:
-
-```bash
-# Inicializa o projeto como repositório Git e cria o ramo principal.
-git init -b main
-
-# Prepara todos os ficheiros públicos da aplicação para o primeiro commit.
-git add .
-
-# Regista a primeira versão no histórico local.
-git commit -m "Publicar Cleared for English PWA v3"
-
-# Associa o projeto ao teu próprio repositório (substitui o utilizador e o nome).
-git remote add origin https://github.com/TEU-UTILIZADOR/cleared-for-english.git
-
-# Envia o ramo main para o GitHub e estabelece a ligação remota.
-git push -u origin main
-```
-
-Depois ativa GitHub Pages conforme os passos 5–8 da opção A. Não executes estes comandos sobre um repositório existente sem verificar o seu estado Git.
+- [Configurar a Cloudflare e a publicação automática](CLOUDFLARE_SETUP.md)
+- [Trazer o progresso antigo](docs/MIGRACAO.md) · [Recuperar dados](docs/RECUPERACAO.md)
+- [Adicionar conteúdos](docs/CONTEUDOS.md) · [Roteiro](ROADMAP.md) · [Continuação](CONTINUATION.md)
 
 ## Instalar como aplicação no telemóvel
 
@@ -79,54 +46,30 @@ Os 36 cenários acrescentam 72 perguntas de compreensão e 144 interações de d
 
 O feedback é calculado localmente, não por IA. A simulação verifica palavras-chave; não corrige integralmente gramática, significado ou pronúncia. As vozes são fornecidas pelo sistema/navegador e podem variar.
 
-## Transferir o teu progresso
-
-O histórico é armazenado em `localStorage` e está associado à origem (domínio) e ao dispositivo. Se mudares da versão anterior para GitHub Pages:
-
-1. Na versão atual, abre Definições e seleciona **Exportar**.
-2. Guarda o JSON apenas contigo.
-3. Na versão GitHub Pages, abre Definições e seleciona **Importar**.
-4. Escolhe o JSON e confirma a substituição do histórico.
-
-O progresso das versões anteriores é aceite, preservando a referência dos dias concluídos. A importação substitui os dados locais, não os combina. O reconhecimento de voz usa as capacidades do navegador, que pode processar áudio nos serviços do seu fornecedor.
-
-## Executar localmente antes de publicar
-
-É necessário servir por HTTP local (ou HTTPS em produção). Abrir o index por duplo clique não ativa o service worker.
+## Testes
 
 ```bash
-# Serve os ficheiros da pasta atual no endereço http://localhost:8000/.
-python3 -m http.server 8000
-
-# Noutro terminal, executa os testes automáticos com Node.js.
-node tests/smoke.test.cjs
+npm install
+```
+```bash
+npm test
 ```
 
-### Verificação da PWA num navegador real
-
-1. Visita o endereço local ou publicado e permite que a aplicação carregue por completo.
-2. Nas ferramentas de desenvolvimento, verifica **Application / Manifest** e **Service Workers**.
-3. Recarrega o site, depois simula o modo offline. Verifica se o início, os cenários e flashcards continuam disponíveis.
-4. Testa o áudio, o microfone, a instalação e a importação/exportação de dados num dispositivo compatível.
+O teste com dois dispositivos (`npm run test:e2e`) precisa ainda do Playwright com Chromium.
 
 ## Estrutura
 
 | Ficheiro | Finalidade |
 |---|---|
-| `index.html` | Estrutura da interface e ligações para os recursos |
-| `style.css` | Estilos responsivos, aplicação de computador e telemóvel |
-| `content.js` | 24 cenários iniciais, categorias e estrutura do plano |
-| `expansion.js` | 48 cenários adicionais, níveis e plano expandido |
-| `immersion.js` | 36 cenários com mensagens, perguntas, diálogos e vocabulário |
-| `practice.js` | Percurso, leitor e avaliação da compreensão oral |
-| `app.js` | Exercícios, navegação, voz, progresso, importação/exportação |
-| `manifest.webmanifest` | Nome, ícones e configuração de instalação |
-| `sw.js` | Cache offline, atualização e delimitação do âmbito |
-| `icon-192.png`, `icon-512.png` | Ícones PNG |
-| `.nojekyll` | Publicação dos ficheiros estáticos sem Jekyll |
-| `tests/smoke.test.cjs` | Testes de dados e lógica sem dependências |
-
-O código está comentado em português europeu. Para adicionar novos cenários, acrescenta-os ao fim da lista em `immersion.js`, seguindo o formato existente e atualizando as contagens dos testes. Não alteres nem reutilizes os IDs de cenários publicados, para manter o histórico válido. Ao alterar ficheiros carregados pela PWA, incrementa a versão definida em `sw.js` para disponibilizar a atualização aos utilizadores.
+| `index.html`, `style.css` | Interface |
+| `content.js`, `expansion.js`, `immersion.js` | Conteúdos |
+| `practice.js`, `app.js` | Exercícios e motor |
+| `sync-core.js` | Regras de fusão e migração (navegador e servidor) |
+| `sync.js` | IndexedDB, fila offline e indicador |
+| `sw.js`, `manifest.webmanifest` | PWA |
+| `src/worker/`, `migrations/`, `wrangler.jsonc` | API, autenticação e base de dados |
+| `scripts/build.mjs`, `_headers` | Preparação e cabeçalhos de segurança |
+| `tests/` | Testes automáticos |
 
 ## Nota aeronáutica
 
