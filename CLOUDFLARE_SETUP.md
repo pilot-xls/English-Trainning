@@ -15,19 +15,18 @@ Não mudes para planos pagos. Limites gratuitos: 100 000 pedidos à API/dia; D1:
 2. Nome: `cleared-english`. Cria e copia o **Database ID**.
 
 ## 2. Colocar o ID no projeto
-No GitHub, **no ramo `claude/quirky-maxwell-zz7nck`**, abre `wrangler.jsonc`, carrega no lápis,
+No GitHub, no ramo `main`, abre `wrangler.jsonc`, carrega no lápis,
 substitui `00000000-0000-0000-0000-000000000000` pelo teu ID e faz commit. O ID não é secreto.
 
 ## 3. Ligar o GitHub (publicação automática)
 1. **Workers & Pages → Create application → GitHub** e autoriza o repositório `English-Trainning`.
 2. Configura:
    - Nome do projeto: `cleared-for-english` (tem de ser igual ao do `wrangler.jsonc`)
-   - Ramo de produção: `claude/quirky-maxwell-zz7nck` (durante os testes)
+   - Ramo de produção: `main`
    - Build command: vazio
    - Deploy command: `npm run deploy`
    - **Desativa** as builds de outros ramos (as pré-visualizações usariam a mesma base de dados).
-3. Se o formulário não deixar escolher o ramo, muda depois em **Settings → Builds → Branch control**.
-   Se a Cloudflare abrir sozinha um pull request de configuração, **não o aceites**.
+3. Se a Cloudflare abrir sozinha um pull request de configuração, **não o aceites**: o projeto já a tem.
 
 ## 4. Dar permissão ao D1 (sem isto a primeira publicação falha)
 1. Ícone do perfil → **My Profile → API Tokens**.
@@ -70,9 +69,8 @@ Até terminares o passo 6, a aplicação abre mas a API recusa todos os pedidos 
 Acrescenta o email à política do Access **e** a `ALLOWED_EMAILS`. Cada email tem dados separados.
 
 ## Publicação automática e produção
-Cada commit no ramo de produção publica sozinho e aplica as migrações novas.
-Quando tudo estiver validado, e **só com a tua decisão**: junta o ramo ao `main` e muda o ramo de produção
-para `main`. O GitHub Pages continua a funcionar em modo local, sem sincronização.
+Cada commit no `main` publica sozinho no Cloudflare (com as migrações novas) e no GitHub Pages.
+O GitHub Pages continua a funcionar em modo local, sem login nem sincronização.
 
 ## Problemas comuns
 | Sintoma | Solução |

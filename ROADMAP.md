@@ -61,4 +61,5 @@ Antes de escrever conteúdos: separar os ficheiros por categoria sem mudar os ID
 ## Fase 8 — Testes, documentação e publicação
 - [x] Testes: dados, fusão, API, dois dispositivos em browser
 - [x] Documentação da infraestrutura
-- [ ] Guia final e passagem para produção (só com a tua autorização)
+- [x] Passagem para o `main` / GitHub Pages (autorizada)
+- [ ] Guia final depois de validar na Cloudflare

@@ -1,6 +1,6 @@
 # Ponto de continuação
 
-**Ramo de trabalho:** `claude/quirky-maxwell-zz7nck`. O ramo `main` (GitHub Pages) não foi alterado.
+**Produção:** `main` (publicado no GitHub Pages). O Cloudflare ainda não está configurado.
 
 ## Feito
 Fases 1–4 em código, com testes locais. Ver `ROADMAP.md`.
