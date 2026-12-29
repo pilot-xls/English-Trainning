@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "Cleared for English",
+  "short_name": "Cleared",
+  "description": "Inglês para pilotos: do cockpit ao dia a dia. 108 cenários, 56 dias de treino.",
+  "lang": "pt-PT",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f7fa",
+  "theme_color": "#10283c",
+  "orientation": "any",
+  "icons": [
+    {"src":"icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},
+    {"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+  ]
+}
