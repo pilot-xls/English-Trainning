@@ -1,11 +1,13 @@
 # Adicionar conteúdos
 
-1. Acrescenta cenários **no fim** da lista em `immersion.js`, com o formato existente
-   (contexto, mensagem, 2 perguntas, 4 interações, vocabulário).
-2. Nunca reordenes nem apagues cenários: o histórico usa a posição.
-3. Atualiza as contagens em `tests/smoke.test.cjs` e corre `npm test`.
+O identificador de um cenário é a sua posição na biblioteca, por isso **um ficheiro publicado não muda
+de número de cenários nem de ordem** (podes corrigir textos).
+
+1. Cria um ficheiro novo, por exemplo `conteudos/lote02-aviacao.js`, no formato de `conteudos/base.js`.
+2. Carrega-o **depois de todos os outros** em `index.html`, `sw.js` (ASSETS), `scripts/build.mjs`
+   e na lista de `tests/smoke.test.cjs`.
+3. No teste, atualiza as contagens e acrescenta a impressão digital do novo lote. Corre `npm test`.
 4. No GitHub Pages, aumenta a versão em `sw.js` (no Cloudflare é automática).
 
-A separação em ficheiros por categoria está prevista na fase 5 (ver `ROADMAP.md`).
 Exercícios aeronáuticos são treino linguístico: não inventes procedimentos nem fraseologia.
 Referência: [CAA CAP 413](https://www.caa.co.uk/data-and-publications/publications/documents/content/cap-413/).

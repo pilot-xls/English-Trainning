@@ -7,7 +7,9 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
-const files = ['index.html', 'style.css', 'content.js', 'expansion.js', 'immersion.js', 'practice.js',
+const files = ['index.html', 'style.css', 'content.js', 'expansion.js', 'immersion.js',
+  'conteudos/base.js', 'conteudos/lote01-aviacao.js', 'conteudos/lote01-emergencias.js', 'conteudos/lote01-briefings.js', 'conteudos/lote01-quotidiano.js',
+  'practice.js',
   'sync-core.js', 'app.js', 'sync.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', '_headers'];
 
 rmSync(dist, { recursive: true, force: true });
@@ -15,6 +17,7 @@ mkdirSync(dist);
 const hash = createHash('sha256');
 for (const file of files) {
   hash.update(readFileSync(join(root, file)));
+  mkdirSync(dirname(join(dist, file)), { recursive: true });
   cpSync(join(root, file), join(dist, file));
 }
 const sw = readFileSync(join(root, 'sw.js'), 'utf8');

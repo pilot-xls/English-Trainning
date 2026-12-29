@@ -35,17 +35,17 @@ Antes de escrever conteúdos: separar os ficheiros por categoria sem mudar os ID
 
 | Conteúdo | Atual | Meta |
 |---|---|---|
-| Cenários | 108 | 300 |
-| Interações de diálogo | 360 | 1500 |
-| Palavras e expressões | 466 | 2000 |
-| Exercícios de compreensão oral (mensagens) | 36 | 150 |
-| Perguntas de compreensão | 72 | 500 |
-| Construção de frases (interações reutilizadas) | 360 | 500 |
-| Ditado (interações reutilizadas) | 360 | 200 ✔ |
-| Situações anormais/emergência | por recontar | 100 |
+| Cenários | 138 | 300 |
+| Interações de diálogo | 480 | 1500 |
+| Palavras e expressões | 602 | 2000 |
+| Exercícios de compreensão oral (mensagens) | 66 | 150 |
+| Perguntas de compreensão | 162 | 500 |
+| Construção de frases (interações reutilizadas) | 480 | 500 |
+| Ditado (interações reutilizadas) | 480 | 200 ✔ |
+| Situações anormais/emergência | 26 cenários de categoria "emergency" | 100 |
 
-- [ ] Modularizar os ficheiros por categoria
-- [ ] Lote 1: compreensão oral e ATC em linguagem simples (prioridade para a viagem)
+- [~] Ficheiros por categoria (os lotes novos sim, em `conteudos/`; os 108 antigos ainda não)
+- [x] Lote 1: 30 cenários de compreensão oral, aviação em linguagem simples e quotidiano
 - [ ] Restantes categorias, em lotes revistos
 
 ## Fase 6 — Aprendizagem adaptativa

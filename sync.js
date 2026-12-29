@@ -71,13 +71,15 @@
     }).then(() => true);
   }
 
+  const newer = list => list.map(r => core.supersede(records.get(core.keyOf(r)), r));
+
   // Chamado pela aplicação sempre que grava: deteta o que mudou e agenda o envio.
   function capture(state) {
     const list = core.diff(baseline, state, Date.now());
     baseline = copy(state);
     if (!list.length) return;
     if (!ready) { early.push(...list); return; }
-    apply(list, true).then(() => { setStatus(navigator.onLine === false ? 'offline' : 'pending'); schedule(2000); }).catch(fail);
+    apply(newer(list), true).then(() => { setStatus(navigator.onLine === false ? 'offline' : 'pending'); schedule(2000); }).catch(fail);
   }
 
   // Reposição pedida pelo utilizador: fica registada com o instante e propaga-se aos outros dispositivos.
@@ -210,7 +212,7 @@
     // Cópia de segurança única antes da primeira migração para a sincronização.
     else { await backup('antes da primeira sincronização'); await saveMeta(); }
     await apply(core.snapshot(app.getState()), true);
-    await apply(early.splice(0), true);
+    for (const record of early.splice(0)) await apply(newer([record]), true);
     ready = true;
     setStatus('pending');
     sync();

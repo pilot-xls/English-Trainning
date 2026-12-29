@@ -64,6 +64,15 @@
   }
   function r_is(r, kind) { return r.kind === kind; }
 
+  // Uma alteração feita agora neste dispositivo tem de ficar à frente da versão que ele já conhece,
+  // mesmo que o relógio não tenha avançado (mesmo milissegundo) ou que outro aparelho esteja adiantado.
+  function supersede(old, record) {
+    if (!old) return record;
+    const out = Object.assign({}, record);
+    for (const stamp of ['ts', 'savedAt', 'masteredAt']) if (out[stamp]) out[stamp] = Math.max(out[stamp], (old[stamp] || 0) + 1);
+    return out;
+  }
+
   // Atribui identificadores estáveis aos treinos antigos (que não os tinham), para nunca os duplicar.
   function ensureIds(history) {
     const seen = new Map();
@@ -162,7 +171,7 @@
     return out;
   }
 
-  const api = { MODES, SETTINGS, validRecord, keyOf, mergeRecord, ensureIds, emptyState, diff, snapshot, derive, mergeStates };
+  const api = { MODES, SETTINGS, validRecord, keyOf, mergeRecord, supersede, ensureIds, emptyState, diff, snapshot, derive, mergeStates };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.SyncCore = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

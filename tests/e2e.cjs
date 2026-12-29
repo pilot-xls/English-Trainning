@@ -56,6 +56,8 @@ async function finish(page) {
     await a.page.evaluate(() => window.CFE_SYNC.sync());
     await synced(a.page);
     await b.page.evaluate(() => window.CFE_SYNC.sync());
+    // Um sync() pedido durante outro apenas agenda nova passagem: espera pelo conteúdo, não pelo indicador.
+    await b.page.waitForFunction(() => state.draft && state.draft.draft === 'half an answer', null, { timeout: 20000 });
     await b.page.click('[data-action="resume"]');
     assert.equal(await b.page.inputValue('#response'), 'half an answer');
     assert.match(await b.page.textContent('#app'), /Interação 2 de 3/);

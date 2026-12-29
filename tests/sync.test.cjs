@@ -51,6 +51,12 @@ const merged = core.mergeStates(structuredClone(phone), structuredClone(laptop))
 assert.equal(merged.history.length, 2);
 assert.equal(core.mergeStates(structuredClone(merged), structuredClone(laptop)).history.length, 2);
 
+// Duas alterações no mesmo dispositivo dentro do mesmo milissegundo: vale sempre a última.
+for (const [first, second, read] of [
+  [{ kind: 'setting', id: 'name', value: 'A', ts: 7 }, { kind: 'setting', id: 'name', value: 'B', ts: 7 }, r => r.value],
+  [{ kind: 'word', id: 'gate', saved: 1, savedAt: 7, mastered: 0, masteredAt: 0 }, { kind: 'word', id: 'gate', saved: 0, savedAt: 7, mastered: 0, masteredAt: 0 }, r => r.saved]
+]) assert.equal(read(core.mergeRecord(first, core.supersede(first, second))), read(second));
+
 // Dados mal formados são recusados.
 assert.equal(core.validRecord({ kind: 'session', id: 'x', lesson: '<img>' }), false);
 assert.equal(core.validRecord({ kind: 'setting', id: 'start', ts: 1, value: '<script>' }), false);

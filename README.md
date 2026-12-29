@@ -1,6 +1,6 @@
 # Cleared for English — PWA 4.0
 
-Aplicação de treino de inglês britânico para pilotos, com 108 cenários originais, 360 interações de diálogo, 466 termos e expressões, níveis básico/intermédio/avançado e um plano de 56 dias.
+Aplicação de treino de inglês britânico para pilotos, com 138 cenários originais, 480 interações de diálogo, 602 termos e expressões, níveis básico/intermédio/avançado e um plano de 56 dias.
 
 ## Onde corre
 
@@ -63,6 +63,7 @@ O teste com dois dispositivos (`npm run test:e2e`) precisa ainda do Playwright c
 |---|---|
 | `index.html`, `style.css` | Interface |
 | `content.js`, `expansion.js`, `immersion.js` | Conteúdos |
+| `conteudos/` | Lotes novos de compreensão oral, por categoria |
 | `practice.js`, `app.js` | Exercícios e motor |
 | `sync-core.js` | Regras de fusão e migração (navegador e servidor) |
 | `sync.js` | IndexedDB, fila offline e indicador |
