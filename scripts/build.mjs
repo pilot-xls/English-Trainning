@@ -9,7 +9,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
 const files = ['index.html', 'style.css', 'content.js', 'expansion.js', 'immersion.js',
   'conteudos/base.js', 'conteudos/lote01-aviacao.js', 'conteudos/lote01-emergencias.js', 'conteudos/lote01-briefings.js', 'conteudos/lote01-quotidiano.js',
-  'practice.js',
+  'voice.js', 'practice.js',
   'sync-core.js', 'app.js', 'sync.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', '_headers'];
 
 rmSync(dist, { recursive: true, force: true });
