@@ -37,7 +37,7 @@ let plan=buildPlan();
 function dayIndex(){return Math.max(0,Math.min(55,dayDiff(localDate(),state.start)))}
 function nextDay(){return plan.find(p=>!state.completed.includes(p.day))??plan[55]}
 function percent(n,d){return d?Math.min(100,Math.round(n/d*100)):0}
-function duration(){return state.history.reduce((acc,h)=>acc+(h.minutes||5),0)}
+function duration(){return Math.round(state.history.reduce((acc,h)=>acc+(h.minutes??5),0))}
 function streak(){let unique=new Set(state.history.map(h=>h.date)),n=0,d=localDate();if(!unique.has(d))d=addDays(d,-1);while(unique.has(d)){n++;d=addDays(d,-1)}return n}
 function wordKey(word){return word.en.toLowerCase()}
 const allWords=Array.from(new Map(lessons.flatMap(l=>l.words.map(w=>[wordKey(w),{...w,category:l.category}]))).values());
@@ -62,7 +62,7 @@ function renderHome(){
  const today=new Intl.DateTimeFormat('pt-PT',{weekday:'long',day:'numeric',month:'long'}).format(new Date());
  app.innerHTML='<div class="page-heading"><div><div class="eyebrow">O TEU INGLÊS DE VOO</div><h1>Welcome aboard'+(state.name?', '+esc(state.name):'')+'!</h1><p>Treina hoje. Comunica com confiança em Inglaterra.</p></div><span class="date-label">'+esc(cap(today))+'</span></div>'+
  '<section class="hero"><div class="hero-content"><div class="eyebrow">Semana '+(next.week+1)+' · Dia '+(next.day+1)+' · '+modeNames[next.mode]+'</div><h2>'+esc(lesson.title)+'</h2><p>'+esc(lesson.context)+' Dedica 10–15 minutos ao treino de hoje.</p><div class="hero-actions">'+button('▶  Começar treino','start','data-id="'+lesson.id+'" data-mode="'+next.mode+'" data-day="'+next.day+'"')+button('Ver plano completo','nav','data-page="plan"','secondary')+'</div></div><div class="hero-graphic" aria-hidden="true"><div class="radar"><span class="radar-plane">✈</span><span class="pulse"></span></div><span class="radar-label one">ENGLISH · UK</span><span class="radar-label two">READY TO TRAIN</span></div></section>'+
- resumeEntry()+immersionEntry()+stats()+'<div class="dashboard-grid"><section><div class="section-title"><div><h2>Explora os cenários</h2><p>Escolhe o contexto que queres praticar.</p></div>'+button('Ver todos','filter-category','data-category="all"','link-button')+'</div><div class="cards">'+categories.map(c=>'<button class="category-card" style="--cat:'+c.colour+'" data-action="filter-category" data-category="'+c.id+'"><span class="cat-icon" aria-hidden="true">'+c.icon+'</span><h3>'+c.name+'</h3><p>'+c.desc+'</p><small>'+lessons.filter(l=>l.category===c.id).length+' cenários</small></button>').join('')+'</div></section>'+
+ resumeEntry()+reviewEntry()+immersionEntry()+stats()+'<div class="dashboard-grid"><section><div class="section-title"><div><h2>Explora os cenários</h2><p>Escolhe o contexto que queres praticar.</p></div>'+button('Ver todos','filter-category','data-category="all"','link-button')+'</div><div class="cards">'+categories.map(c=>'<button class="category-card" style="--cat:'+c.colour+'" data-action="filter-category" data-category="'+c.id+'"><span class="cat-icon" aria-hidden="true">'+c.icon+'</span><h3>'+c.name+'</h3><p>'+c.desc+'</p><small>'+lessons.filter(l=>l.category===c.id).length+' cenários</small></button>').join('')+'</div></section>'+
  '<section><div class="section-title"><div><h2>Rumo a Inglaterra</h2><p>O teu plano de 56 dias.</p></div></div><div class="panel week-panel"><div class="eyebrow">SEMANA '+(next.week+1)+' DE 8</div><h3>'+esc(week.name)+'</h3><p>'+esc(week.focus)+'</p>'+bar(doneWeek,7)+'<div class="progress-label"><span>'+doneWeek+' de 7 sessões</span><strong>'+percent(doneWeek,7)+'%</strong></div><div class="week-days">'+Array.from({length:7},(_,i)=>{let d=next.week*7+i;return '<span title="Dia '+(d+1)+'" class="day-mini '+(state.completed.includes(d)?'done':d===next.day?'today':'')+'">'+(state.completed.includes(d)?'✓':d+1)+'</span>'}).join('')+'</div>'+button('Abrir o meu plano','nav','data-page="plan"')+'</div></section></div>'+
  '<section class="spaced"><div class="section-title"><div><h2>Treino rápido</h2><p>Pratica uma competência de cada vez.</p></div></div><div class="mode-strip">'+[
  ['◖','Listening','Ouve inglês britânico','listening'],['✎','Ditado','Escreve o que ouves','dictation'],['▤','Constrói frases','Organiza palavras em inglês','sentence'],['◌','Simulação','Responde por texto ou voz','simulation']
@@ -86,7 +86,7 @@ function updateLessons(){
 }
 // Guarda o exercício a meio, para continuar mais tarde ou noutro dispositivo.
 function saveDraft(){
- const s=session;if(!s||s.finished||!(s.round||s.checked||s.picked.length||s.selected!==null||s.draft))return;
+ const s=session;if(!s||s.finished||!(s.review?.pos||s.round||s.checked||s.picked.length||s.selected!==null||s.draft))return;
  const {started,finished,...rest}=s,draft={...rest,elapsed:Math.min(Date.now()-started,86400000)};
  // Evita gravar quando só mudou o tempo decorrido.
  const same=state.draft&&JSON.stringify({...state.draft,elapsed:0})===JSON.stringify({...draft,elapsed:0});
@@ -95,7 +95,11 @@ function saveDraft(){
 // Confirma que o exercício guardado ainda é compatível com os conteúdos desta versão.
 function validDraft(d){
  const l=d&&lessons[d.id],ints=a=>Array.isArray(a)&&a.every(Number.isInteger);
- return !!(l&&modeNames[d.mode]&&Number.isInteger(d.round)&&(d.mode==='comprehension'?l.questions:l.turns)?.[d.round]&&ints(d.picked)&&Array.isArray(d.options)&&Array.isArray(d.answers)&&Array.isArray(d.tiles)&&d.tiles.every(w=>Number.isInteger(w.id))&&(d.selected===null||d.options[d.selected])&&(!d.checked||d.answers.length));
+ return !!(l&&modeNames[d.mode]&&Number.isInteger(d.round)&&(d.mode==='comprehension'?l.questions:l.turns)?.[d.round]&&(!d.review||validReview(d.review))&&ints(d.picked)&&Array.isArray(d.options)&&Array.isArray(d.answers)&&Array.isArray(d.tiles)&&d.tiles.every(w=>Number.isInteger(w.id))&&(d.selected===null||d.options[d.selected])&&(!d.checked||d.answers.length));
+}
+// Uma revisão interrompida só é retomada se todos os seus exercícios ainda existirem.
+function validReview(r){
+ return !!(r&&Array.isArray(r.queue)&&Array.isArray(r.done)&&r.queue[r.pos]&&r.queue.every(i=>lessons[i.lesson]&&modeNames[i.mode]&&(i.mode==='comprehension'?lessons[i.lesson].questions:lessons[i.lesson].turns)?.[i.round]));
 }
 function resume(){
  if(!validDraft(state.draft)){toast('Este exercício já não está disponível.');return}
@@ -104,10 +108,46 @@ function resume(){
 }
 function resumeEntry(){
  if(!validDraft(state.draft))return '';const d=state.draft;
+ if(d.review)return '<div class="panel resume"><div><div class="eyebrow">Revisão interrompida</div><h3>Exercício '+(d.review.pos+1)+' de '+d.review.queue.length+'</h3></div>'+button('Continuar','resume')+'</div>';
  return '<div class="panel resume"><div><div class="eyebrow">Treino interrompido</div><h3>'+esc(lessons[d.id].title)+'</h3><p class="context">'+modeNames[d.mode]+' · interação '+(d.round+1)+'</p></div>'+button('Continuar','resume')+'</div>';
 }
 // Inicia um exercício com três interações; a sessão é independente da biblioteca e do plano.
 function start(id,mode='simulation',day=null){stopVoice();window.scrollTo(0,0);session={id,mode,day,round:0,answers:[],checked:false,selected:null,tiles:[],picked:[],hint:false,transcript:false,draft:'',finished:false,started:Date.now()};prepareRound();navigate('session')}
+// Revisão diária: percorre exercícios de vários cenários, pela ordem calculada em revisoes.js.
+function startReview(minutes){
+ const queue=window.Revisoes.fila(state.history,lessons,localDate(),window.Revisoes.quantidade(minutes));
+ if(!queue.length){toast('Não há exercícios para rever.');return}
+ stopVoice();window.scrollTo(0,0);
+ session={...queue[0],id:queue[0].lesson,day:null,answers:[],checked:false,selected:null,tiles:[],picked:[],hint:false,transcript:false,draft:'',finished:false,started:Date.now(),review:{queue,pos:0,done:[]}};
+ prepareRound();navigate('session');
+}
+// Guarda a resposta atual na lista da revisão (uma única vez).
+function keepAnswer(s){
+ const last=s.answers[0];
+ if(s.checked&&last){s.review.done.push({lesson:s.id,mode:s.mode,round:s.round,score:last.score,correct:last.correct?1:0});s.answers=[];s.checked=false}
+}
+function nextReview(){
+ const s=session;keepAnswer(s);
+ if(s.review.pos>=s.review.queue.length-1){finishReview();return}
+ const item=s.review.queue[++s.review.pos];
+ Object.assign(s,{id:item.lesson,mode:item.mode,round:item.round});
+ prepareRound();renderSession();window.scrollTo(0,0);
+}
+// Regista o que foi respondido, agrupado por cenário, e reparte o tempo de estudo pelos grupos.
+function finishReview(){
+ const s=session;stopVoice();keepAnswer(s);
+ const done=s.review.done,total=Math.min(1440,Math.max(1,(Date.now()-s.started)/60000)),now=Date.now();
+ if(!done.length){state.draft=null;persist();navigate('home');return}
+ window.Revisoes.agrupar(done).forEach((g,i)=>state.history.push({...g,date:localDate(),minutes:Math.round(total*g.answers.length/done.length*100)/100,id:newId(),createdAt:now+i}));
+ s.finished=true;s.score=Math.round(done.reduce((n,a)=>n+a.score,0)/done.length);
+ state.draft=null;persist();renderSession();window.scrollTo(0,0);
+}
+// Cartão da revisão no ecrã inicial.
+function reviewEntry(){
+ const r=window.Revisoes.resumo(state.history,localDate()),words=wordsToReview().length;
+ return '<div class="panel resume"><div><div class="eyebrow">Revisão de hoje</div><h3>'+(r.atraso?r.atraso+(r.atraso===1?' exercício em atraso':' exercícios em atraso'):'Nada em atraso: avança com conteúdo novo')+'</h3><p class="context">'+r.aprender+' em aprendizagem · '+r.dominados+' dominados. Escolhe a duração em minutos.</p></div><div class="response-actions">'+[15,30,45,60].map(m=>button(m+' min','review','data-minutes="'+m+'"','secondary')).join('')+(words?button('Rever '+words+(words===1?' palavra':' palavras'),'review-words','','ghost'):'')+'</div></div>';
+}
+const wordsToReview=()=>allWords.filter(w=>state.saved.includes(wordKey(w))&&!state.mastered.includes(wordKey(w)));
 function shuffle(values){let a=[...values];for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 // Obtém o enunciado da modalidade selecionada.
 function turn(){const l=lessons[session.id];return (session.mode==='comprehension'?l.questions:l.turns)[session.round]}
@@ -124,9 +164,9 @@ function prepareRound(){
 function renderSession(){
  const s=session,l=lessons[s.id],c=cat(l.category);
  if(s.finished){renderCompleted();return}
- const t=turn(),n=s.round+1;
+ const t=turn(),n=s.review?s.review.pos+1:s.round+1,total=s.review?s.review.queue.length:roundCount();
  app.innerHTML='<div class="session-head"><button class="session-back" data-action="leave-session" aria-label="Voltar">‹</button><div><div class="eyebrow">'+c.name+'</div><h1>'+esc(l.title)+'</h1><p>'+esc(l.context)+'</p></div></div>'+
- '<div class="session-layout"><section class="panel session-main"><div class="session-tabs '+(l.passage?'extended':'')+'" role="group" aria-label="Modo de exercício">'+Object.entries(modeNames).filter(([mode])=>mode!=="comprehension"||l.passage).map(([m,label])=>button(label,'mode','data-mode="'+m+'"','tab '+(s.mode===m?'active':''))).join('')+'</div><div class="progress-label"><span>Interação '+n+' de '+roundCount()+'</span><span>'+modeNames[s.mode]+'</span></div>'+bar(n-1,roundCount())+
+ '<div class="session-layout"><section class="panel session-main">'+(s.review?'<div class="response-actions">'+button('Terminar revisão','finish-review','','ghost')+'</div>':'<div class="session-tabs '+(l.passage?'extended':'')+'" role="group" aria-label="Modo de exercício">'+Object.entries(modeNames).filter(([mode])=>mode!=="comprehension"||l.passage).map(([m,label])=>button(label,'mode','data-mode="'+m+'"','tab '+(s.mode===m?'active':''))).join('')+'</div>')+'<div class="progress-label"><span>'+(s.review?'Revisão: exercício ':'Interação ')+n+' de '+total+'</span><span>'+modeNames[s.mode]+'</span></div>'+bar(n-1,total)+
  (s.mode==='comprehension'?comprehensionHTML(l,t):s.mode==='simulation'?simulationHTML(l,t):s.mode==='listening'?listeningHTML(l,t):s.mode==='dictation'?dictationHTML(l,t):sentenceHTML(l,t))+
  (s.checked?feedbackHTML(t):'')+'</section><aside class="session-sidebar"><div class="panel"><h3>Contexto</h3><p class="context">'+esc(l.context)+'</p><p class="context" style="margin-top:8px"><strong>Interlocutor:</strong> '+esc(l.role)+'</p></div><div class="panel"><h3>Vocabulário útil</h3>'+l.words.map(w=>'<div class="vocab-line"><div><strong>'+esc(w.en)+'</strong><small>'+esc(w.pt)+'</small></div><button data-action="speak" data-text="'+esc(w.en)+'" aria-label="Ouvir '+esc(w.en)+'">◖</button><button data-action="save-word" data-word="'+esc(wordKey(w))+'" class="'+(state.saved.includes(wordKey(w))?'saved':'')+'" aria-label="Guardar '+esc(w.en)+'">'+(state.saved.includes(wordKey(w))?'★':'☆')+'</button></div>').join('')+'</div><div class="panel"><p class="note">'+(c.id==='emergency'||c.id==='aviation'?'Exercício de inglês simples e simulado. Não é comunicação operacional validada. Consulta a formação e a fraseologia oficial aplicáveis.':'Podes ouvir as frases várias vezes e repetir em voz alta antes de responder.')+'</p></div></aside></div>';
  saveDraft();
@@ -188,12 +228,13 @@ function evaluate(){
  s.checked=true;s.answers.push({score,correct,detail});renderSession();
 }
 function feedbackHTML(t){
- const s=session,last=s.answers.at(-1),end=s.round===roundCount()-1;
+ const s=session,last=s.answers.at(-1),end=s.review?s.review.pos===s.review.queue.length-1:s.round===roundCount()-1;
  if(s.mode==='comprehension')return comprehensionFeedback(t,last,end);
- return '<div class="feedback '+(last.correct?'':'neutral')+'"><h3>'+(s.mode==='simulation'?'Feedback de vocabulário':last.correct?'✓ Muito bem!':'Vamos rever')+'</h3><p>'+esc(last.detail)+'</p><div class="model">'+(['listening','dictation'].includes(s.mode)?esc(t.prompt):esc(t.answer))+'</div>'+(!['listening','dictation'].includes(s.mode)&&state.showTranslation?'<p class="translation">'+esc(t.translation)+'</p>':'')+button('◖  Ouvir modelo','speak','data-text="'+esc(['listening','dictation'].includes(s.mode)?t.prompt:t.answer)+'"','speak-btn')+'</div><div class="response-actions">'+button(end?'Concluir sessão':'Próxima interação','next-turn')+'</div>';
+ return '<div class="feedback '+(last.correct?'':'neutral')+'"><h3>'+(s.mode==='simulation'?'Feedback de vocabulário':last.correct?'✓ Muito bem!':'Vamos rever')+'</h3><p>'+esc(last.detail)+'</p><div class="model">'+(['listening','dictation'].includes(s.mode)?esc(t.prompt):esc(t.answer))+'</div>'+(!['listening','dictation'].includes(s.mode)&&state.showTranslation?'<p class="translation">'+esc(t.translation)+'</p>':'')+button('◖  Ouvir modelo','speak','data-text="'+esc(['listening','dictation'].includes(s.mode)?t.prompt:t.answer)+'"','speak-btn')+'</div><div class="response-actions">'+button(end?(s.review?'Concluir revisão':'Concluir sessão'):'Próxima interação','next-turn')+'</div>';
 }
 function nextTurn(){
  stopVoice();let s=session;if(!s.checked)return;
+ if(s.review){nextReview();return}
  if(s.round<roundCount()-1){s.round++;prepareRound();renderSession();window.scrollTo(0,0);return}
  const score=Math.round(s.answers.reduce((n,a)=>n+a.score,0)/s.answers.length);
  s.finished=true;s.score=score;state.history.push({lesson:s.id,mode:s.mode,date:localDate(),score,minutes:Math.min(1440,Math.max(1,Math.round((Date.now()-s.started)/60000))),id:newId(),createdAt:Date.now(),answers:s.answers.map(a=>({score:a.score,correct:a.correct?1:0}))});
@@ -202,6 +243,11 @@ function nextTurn(){
 }
 function renderCompleted(){
  const s=session,l=lessons[s.id];
+ if(s.review){
+  const done=s.review.done,right=done.filter(a=>a.correct).length;
+  app.innerHTML='<div class="panel completed"><div class="big-mark">✓</div><div class="eyebrow">REVIEW COMPLETE</div><h1>Well done'+(state.name?', '+esc(state.name):'')+'!</h1><p>Reviste <strong>'+done.length+'</strong> exercícios: '+right+' certos ('+s.score+'%).</p><p class="note">Os que falhaste voltam amanhã.</p><div class="response-actions">'+button('Voltar ao início','nav','data-page="home"')+'</div></div>';
+  return;
+ }
  app.innerHTML='<div class="panel completed"><div class="big-mark">✓</div><div class="eyebrow">SESSION COMPLETE</div><h1>Well done'+(state.name?', '+esc(state.name):'')+'!</h1><p>Concluíste <strong>'+esc(l.title)+'</strong> no modo '+modeNames[s.mode]+'.</p><div class="stats" style="grid-template-columns:repeat(2,1fr)"><div class="stat"><span class="stat-icon">✓</span><div><strong>'+s.answers.length+'/'+roundCount()+'</strong><small>Interações</small></div></div><div class="stat"><span class="stat-icon">▥</span><div><strong>'+s.score+'%</strong><small>'+(s.mode==='simulation'?'Palavras-chave':'Pontuação')+'</small></div></div></div><p class="note">Revê as palavras úteis deste cenário ou continua o teu plano.</p><div class="response-actions">'+(s.mode==='comprehension'?button('Praticar o diálogo','start','data-id="'+s.id+'" data-mode="simulation"')+button('Mais mensagens','immersion-list','','secondary'):'')+button('Repetir treino','start','data-id="'+s.id+'" data-mode="'+s.mode+'"','secondary')+button('Voltar ao início','nav','data-page="home"')+'</div></div>';
 }
 // O browser escolhe a voz britânica disponível. Pode depender da instalação de vozes do sistema.
@@ -312,7 +358,7 @@ function validateBackup(data){
  if(!dateOK(data.start))throw Error('Data inválida');
  const known=new Set(allWords.map(wordKey));
  const validDay=x=>Number.isInteger(x)&&x>=0&&x<56;
- const history=data.history.filter(h=>h&&Number.isInteger(h.lesson)&&lessons[h.lesson]&&modeNames[h.mode]&&dateOK(h.date)&&Number.isFinite(h.score)).map(h=>({lesson:h.lesson,mode:h.mode,date:h.date,score:Math.max(0,Math.min(100,h.score)),minutes:Number.isFinite(h.minutes)?Math.max(0,Math.min(h.minutes,1440)):5,...(typeof h.id==='string'&&h.id.length<=120?{id:h.id,createdAt:Number.isInteger(h.createdAt)&&h.createdAt>=0?h.createdAt:0,answers:Array.isArray(h.answers)?h.answers.slice(0,50).filter(a=>a&&Number.isFinite(a.score)).map(a=>({score:Math.max(0,Math.min(100,a.score)),correct:a.correct?1:0})):[]}:{})}));
+ const history=data.history.filter(h=>h&&Number.isInteger(h.lesson)&&lessons[h.lesson]&&modeNames[h.mode]&&dateOK(h.date)&&Number.isFinite(h.score)).map(h=>({lesson:h.lesson,mode:h.mode,date:h.date,score:Math.max(0,Math.min(100,h.score)),minutes:Number.isFinite(h.minutes)?Math.max(0,Math.min(h.minutes,1440)):5,...(typeof h.id==='string'&&h.id.length<=120?{id:h.id,createdAt:Number.isInteger(h.createdAt)&&h.createdAt>=0?h.createdAt:0,answers:Array.isArray(h.answers)?h.answers.slice(0,50).filter(a=>a&&Number.isFinite(a.score)).map(a=>({score:Math.max(0,Math.min(100,a.score)),correct:a.correct?1:0,...(Number.isInteger(a.round)&&a.round>=0&&a.round<50?{round:a.round}:{})})):[]}:{})}));
  if(history.length!==data.history.length)throw Error('Histórico inválido');
  return migrate({start:data.start,history,completed:[...new Set(data.completed.filter(validDay))],saved:[...new Set(data.saved.filter(k=>known.has(k)))],mastered:[...new Set(data.mastered.filter(k=>known.has(k)))],rate:[.7,.9,1.05,1.2].includes(data.rate)?data.rate:.9,showTranslation:data.showTranslation!==false,name:typeof data.name==='string'?data.name.slice(0,40):'',planVersion:data.planVersion,legacyDays:Array.isArray(data.legacyDays)?data.legacyDays.filter(validDay):[]});
 }
@@ -356,7 +402,10 @@ document.addEventListener('click',e=>{
  case 'filter-category':immersionOnly=false;lessonFilter=d.category;lessonLevel='all';lessonSearch='';navigate('lessons');break;
  case 'lesson-filter':lessonFilter=d.category;if(lessonFilter==='all')immersionOnly=false;renderLessons();break;
  case 'start':start(Number(d.id),d.mode,d.day===undefined?null:Number(d.day));break;
- case 'leave-session':saveDraft();navigate('lessons');break;
+ case 'leave-session':saveDraft();navigate(session?.review?'home':'lessons');break;
+  case 'review':startReview(Number(d.minutes));break;
+  case 'finish-review':finishReview();break;
+  case 'review-words':flash={active:true,index:0,flipped:false,list:shuffle(wordsToReview()).slice(0,15)};vocabFilter='all';navigate('vocab');break;
  case 'resume':resume();break;
  case 'restore-backup':restoreBackup();break;
  case 'update-app':updateApp();break;

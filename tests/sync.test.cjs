@@ -62,3 +62,9 @@ assert.equal(core.validRecord({ kind: 'session', id: 'x', lesson: '<img>' }), fa
 assert.equal(core.validRecord({ kind: 'setting', id: 'start', ts: 1, value: '<script>' }), false);
 assert.equal(core.validRecord({ kind: 'users', id: '1' }), false);
 console.log('PASS — migração, fusão entre dispositivos, reposição, importação e validação.');
+
+// Revisões: a posição do exercício ("round") é preservada na sincronização.
+const reviewed = state({ history: [{ ...entry, id: 'r1', createdAt: 3, answers: [{ score: 0, correct: 0, round: 2 }] }] });
+assert.equal(view(replica([core.diff(state(), reviewed, 20)])).history[0].answers[0].round, 2);
+assert.equal(core.validRecord({ ...core.diff(state(), reviewed, 20)[0], answers: [{ score: 0, correct: 0, round: 99 }] }), false);
+console.log('PASS — posição dos exercícios revistos.');
