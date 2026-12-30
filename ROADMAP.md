@@ -50,8 +50,9 @@ Antes de escrever conteúdos: separar os ficheiros por categoria sem mudar os ID
 
 ## Fase 6 — Aprendizagem adaptativa
 - [~] Resultado de cada interação já é guardado (base para detetar erros)
-- [ ] Repetição espaçada e revisões diárias
-- [ ] Sessões de 15/30/45/60 minutos
+- [x] Repetição espaçada (3, 7, 14 dias) e revisão diária (`revisoes.js`)
+- [x] Sessões de 15/30/45/60 minutos (20 a 80 exercícios)
+- [ ] Datas de revisão próprias para as palavras (hoje: palavras guardadas e não dominadas)
 - [ ] Níveis A1–C1 e competências ICAO (sem certificação)
 
 ## Fase 7 — Estatísticas

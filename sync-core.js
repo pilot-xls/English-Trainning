@@ -36,7 +36,7 @@
     if (r.kind === 'session') {
       return isInt(r.lesson, 0, 100000) && MODES.includes(r.mode) && isDate(r.date) && isNum(r.score, 0, 100) &&
         isNum(r.minutes, 0, 1440) && isStamp(r.createdAt) && isStamp(r.at) && Array.isArray(r.answers) && r.answers.length <= 50 &&
-        r.answers.every(a => a && isNum(a.score, 0, 100) && flag(a.correct));
+        r.answers.every(a => a && isNum(a.score, 0, 100) && flag(a.correct) && (a.round === undefined || isInt(a.round, 0, 49)));
     }
     if (r.kind === 'day') return isInt(r.day, 0, 55) && r.id === String(r.day) && flag(r.legacy) && isStamp(r.at);
     if (r.kind === 'word') return flag(r.saved) && flag(r.mastered) && isStamp(r.savedAt) && isStamp(r.masteredAt);
@@ -100,7 +100,8 @@
       if (!h.id || oldIds.has(h.id)) continue;
       out.push({ kind: 'session', id: h.id, lesson: h.lesson, mode: h.mode, date: h.date, score: h.score,
         minutes: h.minutes === undefined ? 5 : h.minutes, createdAt: h.createdAt || now, at: now,
-        answers: (h.answers || []).map(a => ({ score: a.score, correct: a.correct ? 1 : 0 })) });
+        answers: (h.answers || []).map(a => Object.assign({ score: a.score, correct: a.correct ? 1 : 0 },
+          Number.isInteger(a.round) ? { round: a.round } : {})) });
     }
     const oldDays = new Set(previous.completed), oldLegacy = new Set(previous.legacyDays || []);
     const legacy = new Set(next.legacyDays || []);

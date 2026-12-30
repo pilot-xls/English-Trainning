@@ -6,7 +6,7 @@ const elements=new Map();
 const get=id=>{if(!elements.has(id))elements.set(id,{innerHTML:'',textContent:'',addEventListener(){},classList:{add(){},remove(){},toggle(){}},style:{}});return elements.get(id)};
 const ctx=vm.createContext({console,window:{addEventListener(){},scrollTo(){}},navigator:{onLine:true},document:{getElementById:get,addEventListener(){},querySelector(){return null}},location:{hash:'#home'},localStorage:{getItem(){return null},setItem(){}},setTimeout(){},clearTimeout(){},Intl,Date,Map,Set,Math,URL,Blob});
 // Carrega os scripts na mesma ordem do HTML, com um ambiente de navegador simulado.
-for(const f of ['content.js','expansion.js','immersion.js','conteudos/base.js','conteudos/lote01-aviacao.js','conteudos/lote01-emergencias.js','conteudos/lote01-briefings.js','conteudos/lote01-quotidiano.js','audio/indice.js','gravacoes.js','voice.js','practice.js','sync-core.js','app.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),ctx);
+for(const f of ['content.js','expansion.js','immersion.js','conteudos/base.js','conteudos/lote01-aviacao.js','conteudos/lote01-emergencias.js','conteudos/lote01-briefings.js','conteudos/lote01-quotidiano.js','audio/indice.js','gravacoes.js','voice.js','revisoes.js','practice.js','sync-core.js','app.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),ctx);
 const run=x=>vm.runInContext(x,ctx);
 // Confirma a integridade de toda a biblioteca, o plano e os modelos de resposta.
 assert.equal(run('lessons.length'),138);
@@ -82,4 +82,12 @@ assert.equal(run('session.answers[0].score'),0);
 assert.match(get('app').innerHTML,/Resposta correta/);
 assert.equal(run('validateBackup(JSON.parse(JSON.stringify(state))).history.length'),133);
 assert.equal(run('immersionQueue().done.size'),66);
+// Revisão diária: percorre a fila, regista por cenário com a posição certa e cabe no exercício interrompido.
+const antes=run('state.history.length');
+run('startReview(60)');run('renderSession()');assert.equal(run('session.review.queue.length'),80);assert.match(get('app').innerHTML,/Revisão: exercício 1 de 80/);
+for(let i=0;i<80;i++)run('if(session.mode==="dictation")session.draft=turn().prompt;else if(session.mode==="simulation")session.draft=turn().answer;else if(session.mode==="sentence")session.picked=session.tiles.slice().sort((a,b)=>a.id-b.id).map(t=>t.id);else session.selected=session.options.findIndex(o=>o.correct);evaluate()'),i===79&&assert.ok(run('JSON.stringify(state.draft).length')<20000),run('nextTurn()');
+assert.ok(run('state.history.length')>antes);assert.equal(run('state.draft'),null);assert.match(get('app').innerHTML,/80<\/strong> exercícios/);
+assert.equal(run(`state.history.slice(${antes}).reduce((n,h)=>n+h.answers.length,0)`),80);
+assert.equal(run(`state.history.slice(${antes}).every(h=>h.answers.every(a=>Number.isInteger(a.round)))`),true);
+run('renderHome()');assert.match(get('app').innerHTML,/Revisão de hoje/);
 console.log('PASS — 138 cenários, 480 interações, 602 termos, 66 mensagens e 162 perguntas. Cinco modos, histórico e recursos PWA verificados.');

@@ -6,7 +6,7 @@ function immersionQueue(){
     for(const group of groups)if(group[i])order.push(group[i]);
   }
   // Uma sessão incompleta não é marcada como concluída.
-  const done=new Set(state.history.filter(h=>h.mode==='comprehension').map(h=>h.lesson));
+  const done=new Set(state.history.filter(h=>h.mode==='comprehension'&&(!h.answers?.length||h.answers.length>=lessons[h.lesson].questions.length)).map(h=>h.lesson));
   return {order,done,next:order.find(l=>!done.has(l.id))||order[0]};
 }
 // A entrada principal dá acesso ao percurso complementar sem alterar o plano original.
@@ -50,5 +50,5 @@ function comprehensionHTML(l,t){
 function comprehensionFeedback(t,last,end){
   return '<div class="feedback '+(last.correct?'':'neutral')+'" role="status"><h3>'+
     (last.correct?'Resposta certa':'Resposta correta: '+esc(t.answer))+'</h3><p>'+esc(t.detail)+'</p></div>'+
-    '<div class="response-actions">'+button(end?'Concluir compreensão':'Pergunta seguinte','next-turn')+'</div>';
+    '<div class="response-actions">'+button(end?(session.review?'Concluir revisão':'Concluir compreensão'):'Pergunta seguinte','next-turn')+'</div>';
 }

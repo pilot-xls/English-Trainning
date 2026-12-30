@@ -66,7 +66,8 @@ try {
   await call('a@x.pt', sync(records));
   const full = await call('a@x.pt', sync([]));
   assert.equal(full.data.records.length, records.length);
-  assert.deepEqual(full.data.records.find(r => r.kind === 'session').answers, session('s1').answers);
+  // O servidor devolve a posição de cada exercício; sem indicação, é a ordem de envio.
+  assert.deepEqual(full.data.records.find(r => r.kind === 'session').answers, session('s1').answers.map((a, i) => ({ ...a, round: i })));
   assert.equal(full.data.records.find(r => r.id === 'showTranslation').value, false);
   assert.equal(full.data.records.find(r => r.kind === 'word').id, evil);
 
@@ -84,6 +85,10 @@ try {
   await call('b@x.pt', sync([session('s1', { score: 1 })]));
   assert.equal((await call('a@x.pt', sync([]))).data.records.find(r => r.id === 's1').score, 50);
   assert.equal((await call('b@x.pt', sync([session('s3')], { owner: full.data.user.id }))).status, 409);
+
+  // Uma revisão envia só alguns exercícios de um cenário: a posição de cada um tem de sobreviver.
+  await call('b@x.pt', sync([session('rv', { answers: [{ score: 0, correct: 0, round: 2 }] })]));
+  assert.deepEqual((await call('b@x.pt', sync([]))).data.records.find(r => r.id === 'rv').answers, [{ score: 0, correct: 0, round: 2 }]);
 
   // A reposição é registada, mas nada é apagado da base de dados.
   const reset = await call('a@x.pt', sync([], { resetAt: 1000 }));

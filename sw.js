@@ -3,8 +3,8 @@
 // no GitHub Pages aumenta-a à mão quando alterares ficheiros.
 const SCOPE=self.registration.scope;
 const PREFIX='cleared-en:'+new URL(SCOPE).pathname+':';
-const VERSION=PREFIX+'v4.3.0';
-const ASSETS=['./','./style.css','./content.js','./expansion.js','./immersion.js','./conteudos/base.js','./conteudos/lote01-aviacao.js','./conteudos/lote01-emergencias.js','./conteudos/lote01-briefings.js','./conteudos/lote01-quotidiano.js','./audio/indice.js','./gravacoes.js','./voice.js','./practice.js','./sync-core.js','./app.js','./sync.js','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
+const VERSION=PREFIX+'v4.4.0';
+const ASSETS=['./','./style.css','./content.js','./expansion.js','./immersion.js','./conteudos/base.js','./conteudos/lote01-aviacao.js','./conteudos/lote01-emergencias.js','./conteudos/lote01-briefings.js','./conteudos/lote01-quotidiano.js','./audio/indice.js','./gravacoes.js','./voice.js','./revisoes.js','./practice.js','./sync-core.js','./app.js','./sync.js','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 const ABSOLUTE=new Set(ASSETS.map(path=>new URL(path,SCOPE).href));
 // Instalação atómica. Recusa redirecionamentos: a página de login do Access nunca pode ficar em cache.
 self.addEventListener('install',event=>{

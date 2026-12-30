@@ -32,7 +32,7 @@ const UPSERTS = {
      FROM json_each(?2) AS j WHERE true
      ON CONFLICT (user_id, id) DO UPDATE SET at = excluded.at, seq = excluded.seq WHERE excluded.at > sessions.at`,
     `INSERT OR IGNORE INTO exercise_results (user_id, session_id, round, score, correct)
-     SELECT ?1, ${field('id')}, a.key, json_extract(a.value, '$.score'), json_extract(a.value, '$.correct')
+     SELECT ?1, ${field('id')}, coalesce(json_extract(a.value, '$.round'), a.key), json_extract(a.value, '$.score'), json_extract(a.value, '$.correct')
      FROM json_each(?2) AS j, json_each(j.value, '$.answers') AS a`
   ],
   day: [
@@ -67,7 +67,7 @@ const UPSERTS = {
 // Consultas das alterações posteriores ao cursor do dispositivo (sincronização incremental).
 const PULLS = [
   `SELECT s.id, s.lesson, s.mode, s.date, s.score, s.minutes, s.created_at AS createdAt, s.at,
-     (SELECT json_group_array(json_object('score', r.score, 'correct', r.correct) ORDER BY r.round)
+     (SELECT json_group_array(json_object('score', r.score, 'correct', r.correct, 'round', r.round) ORDER BY r.round)
         FROM exercise_results r WHERE r.user_id = s.user_id AND r.session_id = s.id) AS answers
    FROM sessions s WHERE s.user_id = ?1 AND s.seq > ?2`,
   'SELECT day, legacy, at FROM completed_days WHERE user_id = ?1 AND seq > ?2',
