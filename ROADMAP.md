@@ -64,3 +64,9 @@ Antes de escrever conteúdos: separar os ficheiros por categoria sem mudar os ID
 - [x] Documentação da infraestrutura
 - [x] Passagem para o `main` / GitHub Pages (autorizada)
 - [ ] Guia final depois de validar na Cloudflare
+
+## Simulação em conversa
+
+- [x] Cenário, contexto e conversa em balões, com guião quando não há IA (`conversa.js`).
+- [x] Endpoint `POST /api/chat` (Workers AI, quota gratuita diária), testado com um modelo simulado.
+- [ ] Confirmar os modelos com a IA verdadeira, depois de publicar, e medir o consumo de neurónios.

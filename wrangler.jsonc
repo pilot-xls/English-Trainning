@@ -18,6 +18,8 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Conversa com IA (Workers AI). No plano gratuito há uma quota diária, sem cobranças.
+  "ai": { "binding": "AI" },
   // Limite de pedidos abusivos: 60 por minuto e por utilizador.
   "ratelimits": [{ "name": "LIMITER", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } }],
   "observability": { "enabled": true }

@@ -1,6 +1,7 @@
 /* API DA APLICAÇÃO (Cloudflare Worker)
    A PWA e a API partilham a mesma origem. Só /api/* e /auth/* chegam a este código;
    os restantes ficheiros são servidos diretamente como conteúdo estático. */
+import { chat } from './chat.mjs';
 import core from '../../sync-core.js';
 import { identify } from './auth.mjs';
 
@@ -138,11 +139,12 @@ export default {
       if (env.LIMITER && !(await env.LIMITER.limit({ key: email })).success) return json({ error: 'Demasiados pedidos' }, 429);
 
       if (url.pathname === '/api/me' && request.method === 'GET') return json({ user: await findUser(env.DB, email) });
-      if (url.pathname === '/api/sync' && request.method === 'POST') {
+      if ((url.pathname === '/api/sync' || url.pathname === '/api/chat') && request.method === 'POST') {
         // Proteção CSRF: cabeçalho próprio, tipo JSON e mesma origem.
         const origin = request.headers.get('Origin');
         if (request.headers.get('X-CFE') !== '1' || !(request.headers.get('Content-Type') || '').startsWith('application/json') ||
           (origin && origin !== url.origin)) return json({ error: 'Pedido recusado' }, 403);
+        if (url.pathname === '/api/chat') return await chat(request, env);
         return await sync(request, env, await findUser(env.DB, email));
       }
       return json({ error: 'Não encontrado' }, 404);

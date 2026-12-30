@@ -10,7 +10,7 @@ const { chromium } = require('playwright');
 const dir = mkdtempSync(join(tmpdir(), 'cfe-e2e-')), url = 'http://localhost:8799/';
 const env = { ...process.env, CI: 'true', WRANGLER_SEND_METRICS: 'false' };
 execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'DB', '--local', '--persist-to', dir], { stdio: 'pipe', env });
-const server = spawn('npx', ['wrangler', 'dev', '--port', '8799', '--persist-to', dir, '--var', 'DEV_USER_EMAIL:piloto@exemplo.pt'], { env, stdio: 'ignore', detached: true });
+const server = spawn('npx', ['wrangler', 'dev', '--local', '--port', '8799', '--persist-to', dir, '--var', 'DEV_USER_EMAIL:piloto@exemplo.pt'], { env, stdio: 'ignore', detached: true });
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 async function ready() {
@@ -21,7 +21,11 @@ const synced = page => page.waitForSelector('#syncBtn[data-status="ok"]', { time
 const state = page => page.evaluate(() => JSON.parse(localStorage.getItem('cleared-english-v1') || '{}'));
 // Responde corretamente a todas as interações de uma sessão já aberta.
 async function finish(page) {
-  await page.evaluate(() => { while (!session.finished) { session.draft = turn().answer; evaluate(); nextTurn(); } });
+  // A simulação é uma conversa: sem IA no servidor local, segue o guião.
+  await page.evaluate(async () => {
+    while (!session.chatDone) { session.draft = lessons[session.id].turns[chatReplies(session)].answer; await chatSend(); }
+    await chatFinish();
+  });
 }
 
 (async () => {
@@ -52,7 +56,7 @@ async function finish(page) {
     assert.deepEqual([s.completed, s.saved, s.name, s.start], [[0], ['training objectives'], 'Piloto', '2026-12-01']);
 
     // A interrompe um treino; B continua na mesma interação.
-    await a.page.evaluate(() => { start(3, 'simulation', 3); session.draft = turn().answer; evaluate(); nextTurn(); session.draft = 'half an answer'; saveDraft(); });
+    await a.page.evaluate(async () => { start(3, 'simulation', 3); session.draft = turn().answer; await chatSend(); session.draft = 'half an answer'; saveDraft(); });
     await a.page.evaluate(() => window.CFE_SYNC.sync());
     await synced(a.page);
     await b.page.evaluate(() => window.CFE_SYNC.sync());
@@ -60,7 +64,7 @@ async function finish(page) {
     await b.page.waitForFunction(() => state.draft && state.draft.draft === 'half an answer', null, { timeout: 20000 });
     await b.page.click('[data-action="resume"]');
     assert.equal(await b.page.inputValue('#response'), 'half an answer');
-    assert.match(await b.page.textContent('#app'), /Interação 2 de 3/);
+    assert.equal(await b.page.locator('.bubble').count(), 3);
 
     // Ambos treinam sem ligação e voltam: os dois históricos ficam, sem duplicados.
     await a.page.evaluate(() => navigator.serviceWorker.ready);

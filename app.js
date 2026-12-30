@@ -86,7 +86,7 @@ function updateLessons(){
 }
 // Guarda o exercício a meio, para continuar mais tarde ou noutro dispositivo.
 function saveDraft(){
- const s=session;if(!s||s.finished||!(s.review?.pos||s.round||s.checked||s.picked.length||s.selected!==null||s.draft))return;
+ const s=session;if(!s||s.finished||!(s.chat?.length>1||s.review?.pos||s.round||s.checked||s.picked.length||s.selected!==null||s.draft))return;
  const {started,finished,...rest}=s,draft={...rest,elapsed:Math.min(Date.now()-started,86400000)};
  // Evita gravar quando só mudou o tempo decorrido.
  const same=state.draft&&JSON.stringify({...state.draft,elapsed:0})===JSON.stringify({...draft,elapsed:0});
@@ -95,7 +95,7 @@ function saveDraft(){
 // Confirma que o exercício guardado ainda é compatível com os conteúdos desta versão.
 function validDraft(d){
  const l=d&&lessons[d.id],ints=a=>Array.isArray(a)&&a.every(Number.isInteger);
- return !!(l&&modeNames[d.mode]&&Number.isInteger(d.round)&&(d.mode==='comprehension'?l.questions:l.turns)?.[d.round]&&(!d.review||validReview(d.review))&&ints(d.picked)&&Array.isArray(d.options)&&Array.isArray(d.answers)&&Array.isArray(d.tiles)&&d.tiles.every(w=>Number.isInteger(w.id))&&(d.selected===null||d.options[d.selected])&&(!d.checked||d.answers.length));
+ return !!(l&&modeNames[d.mode]&&Number.isInteger(d.round)&&(d.mode==='comprehension'?l.questions:l.turns)?.[d.round]&&(!d.review||validReview(d.review))&&(!d.chat||(Array.isArray(d.chat)&&d.chat.length&&d.chat.every(m=>m&&typeof m.text==='string')))&&ints(d.picked)&&Array.isArray(d.options)&&Array.isArray(d.answers)&&Array.isArray(d.tiles)&&d.tiles.every(w=>Number.isInteger(w.id))&&(d.selected===null||d.options[d.selected])&&(!d.checked||d.answers.length));
 }
 // Uma revisão interrompida só é retomada se todos os seus exercícios ainda existirem.
 function validReview(r){
@@ -104,6 +104,9 @@ function validReview(r){
 function resume(){
  if(!validDraft(state.draft)){toast('Este exercício já não está disponível.');return}
  stopVoice();const {elapsed,...rest}=JSON.parse(JSON.stringify(state.draft));
+ // Uma resposta que ficou sem continuação volta para a caixa de texto.
+ if(rest.waiting&&rest.chat?.at(-1)?.who==='me')rest.draft=rest.chat.pop().text;
+ rest.waiting=false;
  session={...rest,finished:false,started:Date.now()-(Number(elapsed)||0)};navigate('session');
 }
 function resumeEntry(){
@@ -163,12 +166,15 @@ function prepareRound(){
 }
 function renderSession(){
  const s=session,l=lessons[s.id],c=cat(l.category);
- if(s.finished){renderCompleted();return}
+ // A simulação (fora das revisões) é uma conversa (ver conversa.js).
+ const talking=s.mode==='simulation'&&!s.review;
+ if(talking)chatStart(s);
+ if(s.finished){if(talking)app.innerHTML=chatCompletedHTML(l);else renderCompleted();return}
  const t=turn(),n=s.review?s.review.pos+1:s.round+1,total=s.review?s.review.queue.length:roundCount();
  app.innerHTML='<div class="session-head"><button class="session-back" data-action="leave-session" aria-label="Voltar">‹</button><div><div class="eyebrow">'+c.name+'</div><h1>'+esc(l.title)+'</h1><p>'+esc(l.context)+'</p></div></div>'+
- '<div class="session-layout"><section class="panel session-main">'+(s.review?'<div class="response-actions">'+button('Terminar revisão','finish-review','','ghost')+'</div>':'<div class="session-tabs '+(l.passage?'extended':'')+'" role="group" aria-label="Modo de exercício">'+Object.entries(modeNames).filter(([mode])=>mode!=="comprehension"||l.passage).map(([m,label])=>button(label,'mode','data-mode="'+m+'"','tab '+(s.mode===m?'active':''))).join('')+'</div>')+'<div class="progress-label"><span>'+(s.review?'Revisão: exercício ':'Interação ')+n+' de '+total+'</span><span>'+modeNames[s.mode]+'</span></div>'+bar(n-1,total)+
+ '<div class="session-layout"><section class="panel session-main">'+(s.review?'<div class="response-actions">'+button('Terminar revisão','finish-review','','ghost')+'</div>':'<div class="session-tabs '+(l.passage?'extended':'')+'" role="group" aria-label="Modo de exercício">'+Object.entries(modeNames).filter(([mode])=>mode!=="comprehension"||l.passage).map(([m,label])=>button(label,'mode','data-mode="'+m+'"','tab '+(s.mode===m?'active':''))).join('')+'</div>')+(talking?chatHTML(l):'<div class="progress-label"><span>'+(s.review?'Revisão: exercício ':'Interação ')+n+' de '+total+'</span><span>'+modeNames[s.mode]+'</span></div>'+bar(n-1,total)+
  (s.mode==='comprehension'?comprehensionHTML(l,t):s.mode==='simulation'?simulationHTML(l,t):s.mode==='listening'?listeningHTML(l,t):s.mode==='dictation'?dictationHTML(l,t):sentenceHTML(l,t))+
- (s.checked?feedbackHTML(t):'')+'</section><aside class="session-sidebar"><div class="panel"><h3>Contexto</h3><p class="context">'+esc(l.context)+'</p><p class="context" style="margin-top:8px"><strong>Interlocutor:</strong> '+esc(l.role)+'</p></div><div class="panel"><h3>Vocabulário útil</h3>'+l.words.map(w=>'<div class="vocab-line"><div><strong>'+esc(w.en)+'</strong><small>'+esc(w.pt)+'</small></div><button data-action="speak" data-text="'+esc(w.en)+'" aria-label="Ouvir '+esc(w.en)+'">◖</button><button data-action="save-word" data-word="'+esc(wordKey(w))+'" class="'+(state.saved.includes(wordKey(w))?'saved':'')+'" aria-label="Guardar '+esc(w.en)+'">'+(state.saved.includes(wordKey(w))?'★':'☆')+'</button></div>').join('')+'</div><div class="panel"><p class="note">'+(c.id==='emergency'||c.id==='aviation'?'Exercício de inglês simples e simulado. Não é comunicação operacional validada. Consulta a formação e a fraseologia oficial aplicáveis.':'Podes ouvir as frases várias vezes e repetir em voz alta antes de responder.')+'</p></div></aside></div>';
+ (s.checked?feedbackHTML(t):''))+'</section><aside class="session-sidebar"><div class="panel"><h3>Contexto</h3><p class="context">'+esc(l.context)+'</p><p class="context" style="margin-top:8px"><strong>Interlocutor:</strong> '+esc(l.role)+'</p></div><div class="panel"><h3>Vocabulário útil</h3>'+l.words.map(w=>'<div class="vocab-line"><div><strong>'+esc(w.en)+'</strong><small>'+esc(w.pt)+'</small></div><button data-action="speak" data-text="'+esc(w.en)+'" aria-label="Ouvir '+esc(w.en)+'">◖</button><button data-action="save-word" data-word="'+esc(wordKey(w))+'" class="'+(state.saved.includes(wordKey(w))?'saved':'')+'" aria-label="Guardar '+esc(w.en)+'">'+(state.saved.includes(wordKey(w))?'★':'☆')+'</button></div>').join('')+'</div><div class="panel"><p class="note">'+(c.id==='emergency'||c.id==='aviation'?'Exercício de inglês simples e simulado. Não é comunicação operacional validada. Consulta a formação e a fraseologia oficial aplicáveis.':'Podes ouvir as frases várias vezes e repetir em voz alta antes de responder.')+'</p></div></aside></div>';
  saveDraft();
 }
 function promptBox(l,t,hidden=false){return '<div class="conversation-box"><span class="avatar">'+esc(l.role.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase())+'</span><div><span class="label">'+esc(l.role)+'</span><p>'+ (hidden?'Ouve a pergunta para descobrir o que foi dito.':esc(t.prompt))+'</p>'+button('◖  Ouvir em inglês','speak','data-text="'+esc(t.prompt)+'"','speak-btn')+(hidden?' '+button('Mostrar transcrição','transcript','','ghost'):'')+'</div></div>'}
@@ -403,6 +409,8 @@ document.addEventListener('click',e=>{
  case 'lesson-filter':lessonFilter=d.category;if(lessonFilter==='all')immersionOnly=false;renderLessons();break;
  case 'start':start(Number(d.id),d.mode,d.day===undefined?null:Number(d.day));break;
  case 'leave-session':saveDraft();navigate(session?.review?'home':'lessons');break;
+  case 'chat-send':chatSend();break;
+  case 'chat-finish':chatFinish();break;
   case 'review':startReview(Number(d.minutes));break;
   case 'finish-review':finishReview();break;
   case 'review-words':flash={active:true,index:0,flipped:false,list:shuffle(wordsToReview()).slice(0,15)};vocabFilter='all';navigate('vocab');break;
