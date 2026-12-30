@@ -10,7 +10,7 @@ import worker from '../src/worker/index.mjs';
 const dir = mkdtempSync(join(tmpdir(), 'cfe-'));
 const args = ['wrangler', 'd1', 'migrations', 'apply', 'DB', '--local', '--persist-to', dir];
 execFileSync('npx', args, { stdio: 'pipe', env: { ...process.env, CI: 'true' } });
-const proxy = await getPlatformProxy({ persist: { path: join(dir, 'v3') } });
+const proxy = await getPlatformProxy({ remoteBindings: false, persist: { path: join(dir, 'v3') } });
 const DB = proxy.env.DB;
 
 // Simula o Access: chave própria e respetivas "certs" públicas.
@@ -52,6 +52,12 @@ try {
   assert.equal((await call('a@x.pt', sync([]), { Origin: 'https://mau.exemplo' })).status, 403);
   assert.equal((await call('a@x.pt', sync([]), { 'X-CFE': '0' })).status, 403);
   assert.equal((await call('a@x.pt', sync([{ kind: 'session', id: 'x' }]))).status, 400);
+  // A conversa com IA exige a mesma autenticação e proteção CSRF.
+  const talk = async headers => (await worker.fetch(new Request('https://app.exemplo/api/chat', { method: 'POST', body: '{}',
+    headers: { 'Content-Type': 'application/json', 'X-CFE': '1', ...headers } }), env)).status;
+  assert.equal(await talk({}), 401);
+  assert.equal(await talk({ 'Cf-Access-Jwt-Assertion': await token('a@x.pt'), 'X-CFE': '0' }), 403);
+  assert.equal(await talk({ 'Cf-Access-Jwt-Assertion': await token('a@x.pt') }), 400);
   // Texto com aspas e SQL é guardado como texto, sem ser executado.
   const evil = "x'); DROP TABLE users;--";
 

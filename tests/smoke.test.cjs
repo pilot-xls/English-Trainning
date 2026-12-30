@@ -6,7 +6,7 @@ const elements=new Map();
 const get=id=>{if(!elements.has(id))elements.set(id,{innerHTML:'',textContent:'',addEventListener(){},classList:{add(){},remove(){},toggle(){}},style:{}});return elements.get(id)};
 const ctx=vm.createContext({console,window:{addEventListener(){},scrollTo(){}},navigator:{onLine:true},document:{getElementById:get,addEventListener(){},querySelector(){return null}},location:{hash:'#home'},localStorage:{getItem(){return null},setItem(){}},setTimeout(){},clearTimeout(){},Intl,Date,Map,Set,Math,URL,Blob});
 // Carrega os scripts na mesma ordem do HTML, com um ambiente de navegador simulado.
-for(const f of ['content.js','expansion.js','immersion.js','conteudos/base.js','conteudos/lote01-aviacao.js','conteudos/lote01-emergencias.js','conteudos/lote01-briefings.js','conteudos/lote01-quotidiano.js','audio/indice.js','gravacoes.js','voice.js','revisoes.js','practice.js','sync-core.js','app.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),ctx);
+for(const f of ['content.js','expansion.js','immersion.js','conteudos/base.js','conteudos/lote01-aviacao.js','conteudos/lote01-emergencias.js','conteudos/lote01-briefings.js','conteudos/lote01-quotidiano.js','audio/indice.js','gravacoes.js','voice.js','revisoes.js','practice.js','sync-core.js','conversa.js','app.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),ctx);
 const run=x=>vm.runInContext(x,ctx);
 // Confirma a integridade de toda a biblioteca, o plano e os modelos de resposta.
 assert.equal(run('lessons.length'),138);
@@ -71,16 +71,14 @@ for(let id=72;id<138;id++){
  assert.ok(run('session.finished'));
  assert.match(get('app').innerHTML,id<108?/2\/2/:/3\/3/);
  assert.match(get('app').innerHTML,/Praticar o diálogo/);
- run('start('+id+',"simulation");renderSession()');
- for(let n=0;n<4;n++)run('session.draft=turn().answer;evaluate();nextTurn()');
- assert.match(get('app').innerHTML,/4\/4/);
- assert.equal(run('session.score'),100);
+ // A simulação abre em conversa; o percurso completo de 4 falas é verificado no fim do ficheiro.
+ run('start('+id+',"simulation");renderSession()');assert.match(get('app').innerHTML,/Cenário:/);
 }
 // Garante que falhar uma opção apresenta o motivo e mantém o histórico exportável.
 run('start(72,"comprehension");session.selected=session.options.findIndex(o=>!o.correct);evaluate()');
 assert.equal(run('session.answers[0].score'),0);
 assert.match(get('app').innerHTML,/Resposta correta/);
-assert.equal(run('validateBackup(JSON.parse(JSON.stringify(state))).history.length'),133);
+assert.equal(run('validateBackup(JSON.parse(JSON.stringify(state))).history.length'),67);
 assert.equal(run('immersionQueue().done.size'),66);
 // Revisão diária: percorre a fila, regista por cenário com a posição certa e cabe no exercício interrompido.
 const antes=run('state.history.length');
@@ -90,4 +88,20 @@ assert.ok(run('state.history.length')>antes);assert.equal(run('state.draft'),nul
 assert.equal(run(`state.history.slice(${antes}).reduce((n,h)=>n+h.answers.length,0)`),80);
 assert.equal(run(`state.history.slice(${antes}).every(h=>h.answers.every(a=>Number.isInteger(a.round)))`),true);
 run('renderHome()');assert.match(get('app').innerHTML,/Revisão de hoje/);
+// Conversa sem IA: segue o guião, guarda o treino uma vez e mostra as respostas-modelo.
+(async()=>{
+ const n=run('state.history.length');
+ run('location.hash="#session"');
+ run('start(0,"simulation");renderSession()');assert.match(get('app').innerHTML,/Cenário:/);assert.match(get('app').innerHTML,/chat-send/);
+ for(let i=0;i<3;i++)await run('session.draft=lessons[0].turns['+i+'].answer;chatSend()');
+ assert.equal(run('session.scripted'),true);assert.equal(run('session.chatDone'),true);assert.equal(run('session.chat.length'),6);
+ assert.ok(run('JSON.stringify(state.draft).length')<20000);
+ await run('chatFinish()');await run('chatFinish()');
+ assert.equal(run('state.history.length'),n+1);assert.equal(run('state.history.at(-1).score'),100);assert.match(get('app').innerHTML,/respostas-modelo/);
+ // Um cenário com mensagem áudio tem 4 falas.
+ run('start(108,"simulation");renderSession()');
+ for(let i=0;i<4;i++)await run('session.draft=lessons[108].turns['+i+'].answer;chatSend()');
+ assert.equal(run('session.chatDone'),true);await run('chatFinish()');assert.equal(run('session.score'),100);
+ console.log('PASS — conversa pelo guião quando não há IA.');
+})().catch(e=>{console.error(e);process.exitCode=1});
 console.log('PASS — 138 cenários, 480 interações, 602 termos, 66 mensagens e 162 perguntas. Cinco modos, histórico e recursos PWA verificados.');
