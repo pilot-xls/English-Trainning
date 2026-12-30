@@ -6,7 +6,7 @@ const elements=new Map();
 const get=id=>{if(!elements.has(id))elements.set(id,{innerHTML:'',textContent:'',addEventListener(){},classList:{add(){},remove(){},toggle(){}},style:{}});return elements.get(id)};
 const ctx=vm.createContext({console,window:{addEventListener(){},scrollTo(){}},navigator:{onLine:true},document:{getElementById:get,addEventListener(){},querySelector(){return null}},location:{hash:'#home'},localStorage:{getItem(){return null},setItem(){}},setTimeout(){},clearTimeout(){},Intl,Date,Map,Set,Math,URL,Blob});
 // Carrega os scripts na mesma ordem do HTML, com um ambiente de navegador simulado.
-for(const f of ['content.js','expansion.js','immersion.js','conteudos/base.js','conteudos/lote01-aviacao.js','conteudos/lote01-emergencias.js','conteudos/lote01-briefings.js','conteudos/lote01-quotidiano.js','practice.js','sync-core.js','app.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),ctx);
+for(const f of ['content.js','expansion.js','immersion.js','conteudos/base.js','conteudos/lote01-aviacao.js','conteudos/lote01-emergencias.js','conteudos/lote01-briefings.js','conteudos/lote01-quotidiano.js','voice.js','practice.js','sync-core.js','app.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),ctx);
 const run=x=>vm.runInContext(x,ctx);
 // Confirma a integridade de toda a biblioteca, o plano e os modelos de resposta.
 assert.equal(run('lessons.length'),138);
@@ -48,7 +48,7 @@ const manifest=JSON.parse(fs.readFileSync(path.join(root,'manifest.webmanifest')
 assert.equal(manifest.display,'standalone');assert.equal(manifest.start_url,'./');assert.equal(manifest.scope,'./');
 for (const icon of manifest.icons)assert.ok(fs.existsSync(path.resolve(root,icon.src)));
 const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');
-for(const f of ['app.js','sync.js','sync-core.js','style.css','content.js','expansion.js','immersion.js','practice.js','manifest.webmanifest','icon-192.png','icon-512.png'])assert.ok(sw.includes('./'+f)&&fs.existsSync(path.join(root,f)));
+for(const f of ['app.js','sync.js','sync-core.js','style.css','content.js','expansion.js','immersion.js','voice.js','practice.js','manifest.webmanifest','icon-192.png','icon-512.png'])assert.ok(sw.includes('./'+f)&&fs.existsSync(path.join(root,f)));
 // Cada novo cenário tem uma mensagem, duas perguntas de compreensão e um diálogo de quatro interações.
 assert.equal(run('lessons.filter(l=>l.passage).length'),66);
 assert.equal(run('lessons.flatMap(l=>l.turns).length'),480);
