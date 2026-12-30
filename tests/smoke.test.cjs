@@ -6,7 +6,7 @@ const elements=new Map();
 const get=id=>{if(!elements.has(id))elements.set(id,{innerHTML:'',textContent:'',addEventListener(){},classList:{add(){},remove(){},toggle(){}},style:{}});return elements.get(id)};
 const ctx=vm.createContext({console,window:{addEventListener(){},scrollTo(){}},navigator:{onLine:true},document:{getElementById:get,addEventListener(){},querySelector(){return null}},location:{hash:'#home'},localStorage:{getItem(){return null},setItem(){}},setTimeout(){},clearTimeout(){},Intl,Date,Map,Set,Math,URL,Blob});
 // Carrega os scripts na mesma ordem do HTML, com um ambiente de navegador simulado.
-for(const f of ['content.js','expansion.js','immersion.js','conteudos/base.js','conteudos/lote01-aviacao.js','conteudos/lote01-emergencias.js','conteudos/lote01-briefings.js','conteudos/lote01-quotidiano.js','voice.js','practice.js','sync-core.js','app.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),ctx);
+for(const f of ['content.js','expansion.js','immersion.js','conteudos/base.js','conteudos/lote01-aviacao.js','conteudos/lote01-emergencias.js','conteudos/lote01-briefings.js','conteudos/lote01-quotidiano.js','audio/indice.js','gravacoes.js','voice.js','practice.js','sync-core.js','app.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),ctx);
 const run=x=>vm.runInContext(x,ctx);
 // Confirma a integridade de toda a biblioteca, o plano e os modelos de resposta.
 assert.equal(run('lessons.length'),138);

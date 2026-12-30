@@ -11,3 +11,14 @@ de número de cenários nem de ordem** (podes corrigir textos).
 
 Exercícios aeronáuticos são treino linguístico: não inventes procedimentos nem fraseologia.
 Referência: [CAA CAP 413](https://www.caa.co.uk/data-and-publications/publications/documents/content/cap-413/).
+
+## Gravar o áudio dos conteúdos novos
+Depois de criares o lote, grava os textos novos (só os que faltam) e corre os testes:
+
+```bash
+pip install kokoro-onnx soundfile
+python3 scripts/gerar-audio.py PASTA_DO_MODELO
+```
+
+`PASTA_DO_MODELO` tem os ficheiros `kokoro-v1.0.int8.onnx` e `voices-v1.0.bin`, disponíveis em
+https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0. É preciso ter o `ffmpeg`.

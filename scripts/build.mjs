@@ -9,7 +9,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
 const files = ['index.html', 'style.css', 'content.js', 'expansion.js', 'immersion.js',
   'conteudos/base.js', 'conteudos/lote01-aviacao.js', 'conteudos/lote01-emergencias.js', 'conteudos/lote01-briefings.js', 'conteudos/lote01-quotidiano.js',
-  'voice.js', 'practice.js',
+  'audio/indice.js', 'gravacoes.js', 'voice.js', 'practice.js',
   'sync-core.js', 'app.js', 'sync.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', '_headers'];
 
 rmSync(dist, { recursive: true, force: true });
@@ -20,6 +20,8 @@ for (const file of files) {
   mkdirSync(dirname(join(dist, file)), { recursive: true });
   cpSync(join(root, file), join(dist, file));
 }
+// As gravações são copiadas à parte: o nome de cada uma já identifica o seu texto.
+for (const voice of ['bf_emma', 'bm_george']) cpSync(join(root, 'audio', voice), join(dist, 'audio', voice), { recursive: true });
 const sw = readFileSync(join(root, 'sw.js'), 'utf8');
 hash.update(sw);
 writeFileSync(join(dist, 'sw.js'), sw.replace(/PREFIX\+'v[^']*'/, `PREFIX+'${hash.digest('hex').slice(0, 12)}'`));
