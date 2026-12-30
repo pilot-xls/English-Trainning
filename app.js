@@ -50,7 +50,7 @@ function heading(title,sub){return '<div class="page-heading"><div><h1>'+title+'
 function toast(message){const t=document.getElementById('toast');t.textContent=message;t.classList.add('active');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('active'),3500)}
 function currentPage(){const p=location.hash.slice(1).split('?')[0];return pageTitles[p]?p:'home'}
 function navigate(page){if(location.hash==='#'+page){render()}else location.hash=page}
-function stopVoice(){if('speechSynthesis' in window)window.speechSynthesis.cancel();if(recognition){try{recognition.abort()}catch(e){}recognition=null}}
+function stopVoice(){player?.pause();if('speechSynthesis' in window)window.speechSynthesis.cancel();if(recognition){try{recognition.abort()}catch(e){}recognition=null}}
 function nav(page){document.getElementById('nav').innerHTML=navItems.map(([id,icon,label])=>'<a class="nav-link '+((page===id||(page==='session'&&id==='lessons'))?'active':'')+'" href="#'+id+'"><span class="nav-icon" aria-hidden="true">'+icon+'</span>'+label+'</a>').join('');document.getElementById('breadcrumb').textContent=pageTitles[page]}
 function render(){const p=currentPage();nav(p);if(p==='home')renderHome();else if(p==='plan')renderPlan();else if(p==='lessons')renderLessons();else if(p==='vocab')renderVocab();else if(p==='progress')renderProgress();else if(p==='settings')renderSettings();else if(p==='session')session?renderSession():navigate('lessons')}
 // Dashboard: reúne o próximo dia do plano, indicadores reais e entradas diretas para as atividades.
@@ -205,7 +205,43 @@ function renderCompleted(){
  app.innerHTML='<div class="panel completed"><div class="big-mark">✓</div><div class="eyebrow">SESSION COMPLETE</div><h1>Well done'+(state.name?', '+esc(state.name):'')+'!</h1><p>Concluíste <strong>'+esc(l.title)+'</strong> no modo '+modeNames[s.mode]+'.</p><div class="stats" style="grid-template-columns:repeat(2,1fr)"><div class="stat"><span class="stat-icon">✓</span><div><strong>'+s.answers.length+'/'+roundCount()+'</strong><small>Interações</small></div></div><div class="stat"><span class="stat-icon">▥</span><div><strong>'+s.score+'%</strong><small>'+(s.mode==='simulation'?'Palavras-chave':'Pontuação')+'</small></div></div></div><p class="note">Revê as palavras úteis deste cenário ou continua o teu plano.</p><div class="response-actions">'+(s.mode==='comprehension'?button('Praticar o diálogo','start','data-id="'+s.id+'" data-mode="simulation"')+button('Mais mensagens','immersion-list','','secondary'):'')+button('Repetir treino','start','data-id="'+s.id+'" data-mode="'+s.mode+'"','secondary')+button('Voltar ao início','nav','data-page="home"')+'</div></div>';
 }
 // O browser escolhe a voz britânica disponível. Pode depender da instalação de vozes do sistema.
+// Um único leitor de áudio: o iPhone só permite reproduzir o que começa a partir de um toque.
+let player=null;
+// Voz gravada escolhida: a feminina por omissão; vazio quando a pessoa prefere a voz do dispositivo.
+function recordedVoice(){
+ const chosen=window.Voices.preferred();
+ if(!chosen)return 'bf_emma';
+ return chosen.startsWith('rec:')&&window.Gravacoes.VOZES[chosen.slice(4)]?chosen.slice(4):'';
+}
+// Lê um texto em inglês. Se a gravação falhar (por exemplo, sem rede e sem cópia), usa a voz do dispositivo.
 function speak(text,rate=state.rate){
+ const recorded=recordedVoice();
+ if(!recorded||typeof Audio!=='function'||!window.Gravacoes.tem(text)){speakDevice(text,rate);return}
+ stopVoice();player=player||new Audio();
+ player.src=window.Gravacoes.url(text,recorded);player.defaultPlaybackRate=player.playbackRate=Number(rate)||.9;
+ player.play().catch(e=>{if(e.name!=='AbortError')speakDevice(text,rate)});
+}
+// Descarrega todas as gravações da voz escolhida, para ouvir sem ligação.
+async function downloadAudio(control){
+ const voice=recordedVoice();
+ if(!voice||!window.caches){toast('Escolhe primeiro uma voz gravada.');return}
+ const missing=window.Gravacoes.ids().map(id=>'./audio/'+voice+'/'+id+'.mp3'),total=missing.length;
+ control.disabled=true;let done=0,failed=0;
+ const cache=await caches.open(window.Gravacoes.CACHE);
+ // Seis pedidos em paralelo; o que já está guardado não volta a ser descarregado.
+ await Promise.all(Array.from({length:6},async()=>{
+  while(missing.length){
+   const file=missing.pop();
+   try{
+    if(!await cache.match(file)){const response=await fetch(file);if(!response.ok||response.redirected)throw new Error();await cache.put(file,response)}
+   }catch(e){failed++}
+   if(++done%25===0||done===total)control.textContent=Math.round(done*100/total)+'%';
+  }
+ }));
+ control.disabled=false;control.textContent='Descarregar';
+ toast(failed?'Ficaram '+failed+' gravações por descarregar. Tenta outra vez.':'Áudio guardado no dispositivo.');
+}
+function speakDevice(text,rate){
  if(!('speechSynthesis' in window)){toast('Este navegador não disponibiliza síntese de voz.');return}
  stopVoice();const utterance=new SpeechSynthesisUtterance(text);utterance.lang='en-GB';utterance.rate=Number(rate)||.9;
  // Usa a voz escolhida nas Definições ou a mais natural disponível (ver voice.js).
@@ -254,12 +290,13 @@ function accountPanel(){
 // Opções do seletor de voz: a automática e as vozes britânicas instaladas neste aparelho.
 function voiceOptions(){
  const chosen=window.Voices.preferred(),voices='speechSynthesis' in window?window.Voices.list(window.speechSynthesis.getVoices()):[];
- return '<option value="">Automática</option>'+voices.map(v=>'<option value="'+esc(v.voiceURI)+'"'+(v.voiceURI===chosen?' selected':'')+'>'+esc(v.name)+'</option>').join('');
+ const recorded=Object.entries(window.Gravacoes.VOZES).map(([id,label])=>'<option value="rec:'+id+'"'+(recordedVoice()===id?' selected':'')+'>'+label+'</option>').join('');
+ return recorded+'<option value="device"'+(chosen==='device'?' selected':'')+'>Voz do dispositivo</option>'+voices.map(v=>'<option value="'+esc(v.voiceURI)+'"'+(v.voiceURI===chosen?' selected':'')+'>'+esc(v.name)+'</option>').join('');
 }
 // Alguns telemóveis só entregam a lista de vozes depois de a página abrir.
 window.speechSynthesis?.addEventListener?.('voiceschanged',()=>{const select=document.getElementById('voice');if(select)select.innerHTML=voiceOptions()});
 function renderSettings(){
- app.innerHTML=heading('Definições','Personaliza a tua experiência de aprendizagem.')+'<div class="panel settings-panel"><h2>Áudio e aprendizagem</h2><div class="setting"><div><strong>Nome de apresentação</strong><p>Opcional. É guardado com o teu progresso.</p></div><input class="settings-input" id="displayName" type="text" maxlength="40" placeholder="O teu nome" value="'+esc(state.name)+'" aria-label="Nome de apresentação"></div><div class="setting"><div><strong>Voz britânica</strong><p>Vozes instaladas neste dispositivo. A escolha não é sincronizada.</p></div><select id="voice" aria-label="Voz britânica">'+voiceOptions()+'</select></div><div class="setting"><div><strong>Velocidade da voz</strong><p>A voz disponível no teu dispositivo é usada com idioma en-GB.</p></div><select id="rate" aria-label="Velocidade de áudio">'+[[.7,'Lenta'],[.9,'Moderada'],[1.05,'Natural'],[1.2,'Rápida']].map(([v,label])=>'<option value="'+v+'" '+(Number(state.rate)===v?'selected':'')+'>'+label+'</option>').join('')+'</select></div><div class="setting"><div><strong>Testar áudio</strong><p>Ouve uma frase de exemplo em inglês.</p></div>'+button('◖ Ouvir','speak','data-text="Good morning. Welcome to England. How are you today?"','secondary')+'</div><div class="setting"><div><strong>Mostrar traduções</strong><p>Vê o significado português nas respostas de exemplo.</p></div><input type="checkbox" id="translations" aria-label="Mostrar traduções" '+(state.showTranslation?'checked':'')+'></div><div class="setting"><div><strong>Data de início do plano</strong><p>Define quando começa a tua preparação de 56 dias.</p></div><input id="startDate" type="date" value="'+esc(state.start)+'" aria-label="Data de início"></div><div class="setting"><div><strong>Instalar aplicação</strong><p>Adiciona ao ecrã inicial, quando suportado pelo navegador.</p></div>'+button('Instalar','install','','secondary')+'</div><div class="setting"><div><strong>Guardar uma cópia</strong><p>Exporta o histórico e as palavras aprendidas em JSON.</p></div>'+button('Exportar','export','','secondary')+'</div><div class="setting"><div><strong>Importar uma cópia</strong><p>Junta o progresso exportado noutro dispositivo ou na versão antiga.</p></div>'+button('Importar','import','','secondary')+'<input type="file" id="importFile" accept=".json,application/json" hidden></div><div class="setting"><div><strong>Recuperar cópia automática</strong><p>Criada antes de cada importação ou reposição.</p></div>'+button('Recuperar','restore-backup','','secondary')+'</div><div class="setting"><div><strong>Repor progresso</strong><p>Limpa o histórico e as palavras guardadas em todos os dispositivos sincronizados.</p></div>'+button('Repor','reset','','danger')+'</div></div>'+accountPanel()+'<div class="panel settings-panel spaced"><h2>Sobre o treino</h2><p class="context" style="margin-top:10px">Conteúdo criado para treino linguístico de inglês britânico. A aplicação funciona com exercícios pré-escritos e feedback local, sem IA conversacional. O reconhecimento de voz do navegador pode enviar áudio para os seus serviços de transcrição.</p><p class="context" style="margin-top:12px">Os exercícios aeronáuticos não substituem manuais, SOP, treino certificado ou avaliação de inglês ICAO. Para fraseologia radiotelefónica no Reino Unido consulta a <a href="https://www.caa.co.uk/data-and-publications/publications/documents/content/cap-413/" target="_blank" rel="noopener" style="text-decoration:underline">CAA CAP 413</a>.</p></div>';
+ app.innerHTML=heading('Definições','Personaliza a tua experiência de aprendizagem.')+'<div class="panel settings-panel"><h2>Áudio e aprendizagem</h2><div class="setting"><div><strong>Nome de apresentação</strong><p>Opcional. É guardado com o teu progresso.</p></div><input class="settings-input" id="displayName" type="text" maxlength="40" placeholder="O teu nome" value="'+esc(state.name)+'" aria-label="Nome de apresentação"></div><div class="setting"><div><strong>Voz britânica</strong><p>Gravações ou voz deste dispositivo. A escolha não é sincronizada.</p></div><select id="voice" aria-label="Voz britânica">'+voiceOptions()+'</select></div><div class="setting"><div><strong>Áudio sem ligação</strong><p>Guarda as gravações da voz escolhida neste dispositivo (cerca de 20 MB).</p></div>'+button('Descarregar','download-audio','','secondary')+'</div><div class="setting"><div><strong>Velocidade da voz</strong><p>A voz disponível no teu dispositivo é usada com idioma en-GB.</p></div><select id="rate" aria-label="Velocidade de áudio">'+[[.7,'Lenta'],[.9,'Moderada'],[1.05,'Natural'],[1.2,'Rápida']].map(([v,label])=>'<option value="'+v+'" '+(Number(state.rate)===v?'selected':'')+'>'+label+'</option>').join('')+'</select></div><div class="setting"><div><strong>Testar áudio</strong><p>Ouve uma frase de exemplo em inglês.</p></div>'+button('◖ Ouvir','speak','data-text="Good morning. Welcome to England. How are you today?"','secondary')+'</div><div class="setting"><div><strong>Mostrar traduções</strong><p>Vê o significado português nas respostas de exemplo.</p></div><input type="checkbox" id="translations" aria-label="Mostrar traduções" '+(state.showTranslation?'checked':'')+'></div><div class="setting"><div><strong>Data de início do plano</strong><p>Define quando começa a tua preparação de 56 dias.</p></div><input id="startDate" type="date" value="'+esc(state.start)+'" aria-label="Data de início"></div><div class="setting"><div><strong>Instalar aplicação</strong><p>Adiciona ao ecrã inicial, quando suportado pelo navegador.</p></div>'+button('Instalar','install','','secondary')+'</div><div class="setting"><div><strong>Guardar uma cópia</strong><p>Exporta o histórico e as palavras aprendidas em JSON.</p></div>'+button('Exportar','export','','secondary')+'</div><div class="setting"><div><strong>Importar uma cópia</strong><p>Junta o progresso exportado noutro dispositivo ou na versão antiga.</p></div>'+button('Importar','import','','secondary')+'<input type="file" id="importFile" accept=".json,application/json" hidden></div><div class="setting"><div><strong>Recuperar cópia automática</strong><p>Criada antes de cada importação ou reposição.</p></div>'+button('Recuperar','restore-backup','','secondary')+'</div><div class="setting"><div><strong>Repor progresso</strong><p>Limpa o histórico e as palavras guardadas em todos os dispositivos sincronizados.</p></div>'+button('Repor','reset','','danger')+'</div></div>'+accountPanel()+'<div class="panel settings-panel spaced"><h2>Sobre o treino</h2><p class="context" style="margin-top:10px">Conteúdo criado para treino linguístico de inglês britânico. A aplicação funciona com exercícios pré-escritos e feedback local, sem IA conversacional. O reconhecimento de voz do navegador pode enviar áudio para os seus serviços de transcrição.</p><p class="context" style="margin-top:12px">Os exercícios aeronáuticos não substituem manuais, SOP, treino certificado ou avaliação de inglês ICAO. Para fraseologia radiotelefónica no Reino Unido consulta a <a href="https://www.caa.co.uk/data-and-publications/publications/documents/content/cap-413/" target="_blank" rel="noopener" style="text-decoration:underline">CAA CAP 413</a>.</p></div>';
 }
 function openModal(html){const m=document.getElementById('modal');document.getElementById('modalContent').innerHTML=html;if(!m.open)m.showModal()}
 function closeModal(){document.getElementById('modal').close()}
@@ -325,6 +362,7 @@ document.addEventListener('click',e=>{
  case 'update-app':updateApp();break;
  case 'mode':if(session.mode===d.mode)break;start(session.id,d.mode,session.day);break;
  case 'speak':speak(d.text);break;
+  case 'download-audio':downloadAudio(b);break;
  case 'record':record();break;
  case 'hint':session.hint=!session.hint;renderSession();break;
  case 'transcript':session.transcript=true;renderSession();break;
